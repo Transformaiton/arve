@@ -52,6 +52,10 @@ try {
   if (!rest.section) {
     console.log('\n— Quality check');
     const failed = await qa([project]) !== 0; if (globalThis.__makeState) globalThis.__makeState.qa = failed ? 'FAIL' : 'PASS';
-    if (failed) { console.log(`\nThe quality check FAILED. Apply each fix above to the storyboard and run: npm run make ${project}`); process.exitCode = 1; }
+    if (failed) {
+      console.log(`\nThe quality check FAILED. Apply each fix above to the storyboard and run: npm run make ${project}`);
+      if (process.argv.includes('--qa-warn')) console.warn('The rendered video is available at out/cut.mp4. Continuing with a warning.');
+      else process.exitCode = 1;
+    }
   }
 } catch (error) { console.error(error.message); process.exitCode = 1; }
