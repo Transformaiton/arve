@@ -1,13 +1,28 @@
 {
-  "name": "contentskills",
-  "description": "Make short vertical videos with a coding agent: faceless narrated videos and talking-head edits, rendered locally.",
+  "name": "arve",
+  "productName": "ARVE",
+  "version": "0.1.0",
+  "description": "ARVE, the Advertise Robot Video Editor. A free Windows app for AdvertiseRobot.com members, built on contentskills (AGPL-3.0).",
+  "author": "AdvertiseRobot (https://advertiserobot.com)",
+  "homepage": "https://advertiserobot.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Transformaiton/arve.git"
+  },
   "license": "AGPL-3.0-only",
   "private": true,
   "type": "module",
+  "main": "arve/desktop/main.mjs",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "dev": "electron .",
+    "desktop": "electron .",
+    "dist": "electron-builder --win nsis",
+    "dist:dir": "electron-builder --dir",
+    "icons": "python3 arve/scripts/build-icons.py",
+    "arve:test": "node --test arve/providers/provider.test.mjs arve/engines/higgsfield.test.mjs arve/server/brand-html.test.mjs",
     "setup": "node pipeline/setup.mjs",
     "dashboard": "node dashboard/serve.mjs",
     "studio": "node skills/personal-brand-os/scripts/open-viewer.mjs --root .",
@@ -35,5 +50,68 @@
     "watch": "node pipeline/watch.mjs",
     "patch": "node pipeline/patch.mjs",
     "undo": "node pipeline/undo.mjs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "ffmpeg-static": "5.3.0",
+    "ffprobe-static": "3.1.0"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.advertiserobot.arve",
+    "productName": "ARVE",
+    "copyright": "Copyright © AdvertiseRobot. Upstream contentskills is AGPL-3.0-only; see NOTICE and LICENSE.",
+    "asar": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "arve/branding"
+    },
+    "files": [
+      "**/*",
+      "!dist/**",
+      "!**/.git/**",
+      "!projects/**",
+      "!**/.tools/**",
+      "!**/.cache/**",
+      "!**/test-runs/**",
+      "!**/*.log",
+      "!settings/arve.json",
+      "!settings/user.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "mp4",
+        "name": "Video",
+        "role": "Viewer",
+        "description": "Open a video in ARVE"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "arve/branding/icon.ico",
+      "executableName": "ARVE"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ARVE",
+      "installerIcon": "arve/branding/icon.ico",
+      "uninstallerIcon": "arve/branding/icon.ico",
+      "license": "LICENSE"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Transformaiton",
+      "repo": "arve",
+      "releaseType": "release"
+    }
   }
 }

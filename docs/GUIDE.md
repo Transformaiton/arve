@@ -1,3 +1,7 @@
+# ARVE guide
+
+This guide is the contentskills playbook, which ARVE uses as its engine. Install and the desktop app are in the [README](../README.md). Credits for the upstream project are in [NOTICE](../NOTICE).
+
 # ContentSkills guide
 
 Everything beyond the README: more prompts, how a video gets made, the library, your settings, Windows and Linux.

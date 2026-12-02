@@ -1153,7 +1153,8 @@ async function ensureContentskillsServer() {
 function runServer(rootDir, port, stateFile) {
   const cs = detectContentskills(rootDir);
   const csThemesDir = cs.themesDir || path.join(os.homedir(), "contentskills", "docs", "readme", "themes");
-  const blotatoIconPath = cs.iconPath || path.join(os.homedir(), "contentskills", ".claude-plugin", "icon.png");
+  const arveIconPath = path.join(rootDir, "arve", "branding", "icon-256.png");
+  const blotatoIconPath = fs.existsSync(arveIconPath) ? arveIconPath : (cs.iconPath || path.join(os.homedir(), "contentskills", ".claude-plugin", "icon.png"));
 
   const server = http.createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -1172,7 +1173,7 @@ function runServer(rootDir, port, stateFile) {
     }
     // A link to the page itself may come from anywhere (a chat, the video dashboard). Workspace data, files and
     // anything that changes or starts something are for Studio's own pages only.
-    const open = req.method === "GET" && (["/", "/index.html", "/__health", "/_blotato-icon.png"].includes(reqPath) || reqPath.startsWith("/_cs-themes/"));
+    const open = req.method === "GET" && (["/", "/index.html", "/__health", "/arve-icon.png", "/_blotato-icon.png"].includes(reqPath) || reqPath.startsWith("/_cs-themes/"));
     if (!["GET", "HEAD", "POST"].includes(req.method) || (!open && !sameOrigin(req, port))) {
       res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }).end("Forbidden");
       return;
@@ -1184,7 +1185,7 @@ function runServer(rootDir, port, stateFile) {
       return;
     }
 
-    if (reqPath === "/_blotato-icon.png") {
+    if (reqPath === "/arve-icon.png" || reqPath === "/_blotato-icon.png") {
       return serveFile(req, res, blotatoIconPath);
     }
 
@@ -1193,8 +1194,8 @@ function runServer(rootDir, port, stateFile) {
       if (!started.ok) {
         res.writeHead(503, { "Content-Type": "text/html; charset=utf-8" });
         const nextStep = started.missing
-          ? `<p>Ask your AI agent to run <code>setup https://github.com/blotato/contentskills</code> once, then click again.</p>`
-          : `<p>ContentSkills is installed in this folder — ask your AI agent to type <code>open my dashboard</code> (or run <code>npm run link</code>), then refresh this tab.</p>`;
+          ? `<p>Ask your AI agent to run <code>setup https://github.com/Transformaiton/arve</code> once, then click again.</p>`
+          : `<p>ARVE is installed in this folder — ask your AI agent to type <code>open my dashboard</code> (or run <code>npm run dev</code>), then refresh this tab.</p>`;
         res.end(`<!doctype html><html><body style="background:#0c0820;color:#efeaff;font-family:-apple-system,sans-serif;padding:40px;max-width:560px;margin:auto"><h2>Video Editor Not Running Yet</h2><p style="color:#a39cd6;line-height:1.6">${started.error}</p>${nextStep}</body></html>`);
         return;
       }

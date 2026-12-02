@@ -1,0 +1,19 @@
+{
+  "onboarded": false,
+  "provider": "claude-cli",
+  "keys": {
+    "anthropic-api": "",
+    "openai-api": "",
+    "xai-api": ""
+  },
+  "models": {
+    "anthropic-api": "claude-sonnet-4-5",
+    "openai-api": "gpt-4.1",
+    "xai-api": "grok-3"
+  },
+  "higgsfield": {
+    "keyId": "",
+    "secret": "",
+    "model": "bytedance/seedance-2.5/text-to-video"
+  }
+}

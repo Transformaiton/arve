@@ -1,0 +1,41 @@
+# Build the Windows installer and publish it to GitHub Releases when a version tag is pushed.
+# Day to day: bump "version" in package.json, commit, tag vX.Y.Z, push the tag.
+# The app's electron-updater reads latest.yml from that release.
+#
+# Code signing is not set up. The installer is unsigned, so Windows SmartScreen warns.
+# See docs/MASTER_PLAN.md ("Code signing").
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test the ARVE layer
+        run: npm run arve:test
+
+      - name: Build the installer and publish the Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --publish always

@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chmodSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {completeApi} from './api.mjs';
+import {runCli} from './cli.mjs';
+import {publicSettings, readSettings, writeSettings} from './store.mjs';
+
+test('a subscription CLI is driven by its stdout', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'arve-cli-'));
+  const bin = join(dir, 'fake-claude');
+  writeFileSync(bin, '#!/usr/bin/env node\nprocess.stdout.write("cut the hook\\n");\n');
+  chmodSync(bin, 0o755);
+  const text = await runCli({command: bin, args: ['-p', 'shorten the opening']});
+  assert.equal(text, 'cut the hook');
+});
+
+test('a missing CLI is reported as not installed', async () => {
+  await assert.rejects(runCli({command: join(tmpdir(), 'arve-missing-bin'), args: ['--version'], timeoutMs: 2000}), /not installed/);
+});
+
+test('the Anthropic path posts the key and reads the text', async () => {
+  const seen = {};
+  const fetchImpl = async (url, options) => {
+    seen.url = url;
+    seen.body = JSON.parse(options.body);
+    seen.key = options.headers['x-api-key'];
+    return {ok: true, json: async () => ({content: [{type: 'text', text: 'Try a tighter hook.'}]})};
+  };
+  const result = await completeApi({id: 'anthropic-api', label: 'Anthropic API key', login: 'key', defaultModel: 'claude-sonnet-4-5'}, [
+    {role: 'user', content: 'the opening is long'},
+  ], {key: 'sk-test', model: 'claude-sonnet-4-5', fetchImpl});
+  assert.equal(result.text, 'Try a tighter hook.');
+  assert.equal(seen.url, 'https://api.anthropic.com/v1/messages');
+  assert.equal(seen.key, 'sk-test');
+  assert.equal(seen.body.messages.at(-1).content, 'the opening is long');
+  assert.equal(seen.body.messages.some(message => message.role === 'system'), false);
+});
+
+test('settings keep the key on disk and hide it from the page', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'arve-settings-')), 'arve.json');
+  process.env.ARVE_SETTINGS = file;
+  writeSettings({provider: 'openai-api', keys: {'openai-api': 'sk-live-9876'}, onboarded: true, models: {}, higgsfield: {}});
+  const stored = readSettings();
+  assert.equal(stored.keys['openai-api'], 'sk-live-9876');
+  const shown = publicSettings(stored);
+  assert.equal(shown.keys['openai-api'].set, true);
+  assert.equal(shown.keys['openai-api'].last4, '9876');
+  assert.equal(JSON.stringify(shown).includes('sk-live'), false);
+  delete process.env.ARVE_SETTINGS;
+});

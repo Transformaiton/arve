@@ -4,6 +4,10 @@ description: Set up ContentSkills by Blotato on this computer. Triggers on "setu
 allowed-tools: Bash, Read, Write, Glob
 ---
 
+# ARVE fork
+
+This checkout is ARVE (https://github.com/Transformaiton/arve), not a fresh contentskills clone. Do not clone blotato/contentskills over it. For the desktop app, run `npm run dev`. Upstream sync is `docs/UPSTREAM.md`. The steps below are the engine setup and still apply inside this folder.
+
 # Set up ContentSkills
 
 ContentSkills by Blotato is one repository: **https://github.com/blotato/contentskills**. It holds the video pipeline

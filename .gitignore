@@ -34,3 +34,7 @@ node-compile-cache/
 /references/
 /raw-videos/
 /post-ready-to-paste.txt
+
+# ARVE desktop build and the signed-in AI connection
+/dist/
+/settings/arve.json

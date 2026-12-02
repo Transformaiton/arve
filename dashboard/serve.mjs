@@ -42,14 +42,16 @@ import {approvalStatus, approve} from '../pipeline/approve.mjs';
 import {readSettingsSafe} from '../pipeline/settings.mjs';
 import {themeFile} from '../pipeline/tools.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
+import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product shell injected into every page
+import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style'];
+const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style', 'arve'];   // ARVE: logo, shell and credits assets
 const statuses = ['draft', 'usable', 'rejected'];
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
 };
 const sendJson = (res, code, body) => res.writeHead(code, {'content-type': types['.json'], 'cache-control': 'no-store'}).end(JSON.stringify(body));
@@ -327,7 +329,8 @@ function finish(project, file = 'cut.mp4') {
 }
 
 function api(req, res, path) {
-  if (path === '/api/whoami') return sendJson(res, 200, {app: 'contentskills', root});      // lets `npm run link` tell this server from another on the same port
+  if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', upstream: 'contentskills', root});      // ARVE: link.mjs still matches on root
+  if (path.startsWith('/api/arve')) return handleArveApi(req, res, path);      // ARVE: product API, kept out of the upstream routes
   const fin = /^\/api\/projects\/([a-z0-9-]+)\/final$/.exec(path);
   if (fin) {
     const [, project] = fin;
@@ -413,7 +416,7 @@ function api(req, res, path) {
       }
       if (what === 'approve' && req.method === 'POST') {
         const open = openNotes(project).length;
-        if (open) return sendJson(res, 409, {error: `${open} note(s) on the storyboard are still open. Ask Claude Code to apply them, or delete them, first.`});
+        if (open) return sendJson(res, 409, {error: `${open} note(s) on the storyboard are still open. Apply them from Ask Arve, or delete them, first.`});      // ARVE
         approve(project, 'storyboard page');
         return sendJson(res, 200, {approval: approvalStatus(project)});
       }
@@ -453,7 +456,15 @@ function handle(req, res) {
   try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   if (path.startsWith('/api/')) return api(req, res, path);
   if (path === '/') { res.writeHead(302, {location: '/dashboard/'}).end(); return; }
-  if (path === '/favicon.ico') { res.writeHead(204).end(); return; }      // no icon; answered so browsers do not log an error on every page
+  if (path === '/favicon.ico') {      // ARVE: the mascot, generated from arve/branding/logo-source.jpg
+    try {
+      const icon = join(root, 'arve', 'branding', 'icon.ico'), stat = statSync(icon);
+      res.writeHead(200, {'content-type': types['.ico'], 'content-length': stat.size, 'cache-control': 'no-cache'});
+      if (req.method === 'HEAD') { res.end(); return; }
+      createReadStream(icon).pipe(res);
+    } catch { res.writeHead(204).end(); }
+    return;
+  }
   if (path.endsWith('/')) path += 'index.html';
   const asked = normalize(join(root, path));
   const top = asked.slice(root.length + 1).split(sep)[0];
@@ -464,6 +475,13 @@ function handle(req, res) {
   try { stat = statSync(file); } catch { res.writeHead(404).end('Not found'); return; }
   if (stat.isDirectory()) { res.writeHead(302, {location: path + '/'}).end(); return; }
   const headers = {'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'accept-ranges': 'bytes', 'cache-control': 'no-cache'};
+  if (extname(file).toLowerCase() === '.html') {      // ARVE: one injection point, so upstream pages pick up the shell
+    const branded = Buffer.from(brandHtml(readFileSync(file, 'utf8')));
+    res.writeHead(200, {...headers, 'content-length': branded.length});
+    if (req.method === 'HEAD') { res.end(); return; }
+    res.end(branded);
+    return;
+  }
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (range && (range[1] || range[2])) {
     let start = range[1] ? Number(range[1]) : stat.size - Number(range[2]);

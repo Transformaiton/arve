@@ -1,13 +1,13 @@
 {
-  "name": "contentskills",
-  "version": "1.0.0",
-  "description": "ContentSkills by Blotato: make and publish content with a coding agent. Short vertical videos (faceless narrated videos and talking-head edits, rendered locally) plus writing skills: brand brief, post writer, grader, hooks, repurpose and scheduling.",
+  "name": "arve",
+  "version": "0.1.0",
+  "description": "ARVE, the Advertise Robot Video Editor. Free for AdvertiseRobot.com members. A desktop app on the contentskills engine (AGPL-3.0): short vertical videos, plus writing skills.",
   "author": {
-    "name": "Blotato",
-    "url": "https://www.blotato.com"
+    "name": "AdvertiseRobot",
+    "url": "https://advertiserobot.com"
   },
-  "homepage": "https://www.blotato.com/contentskills",
-  "repository": "https://github.com/blotato/contentskills",
+  "homepage": "https://advertiserobot.com",
+  "repository": "https://github.com/Transformaiton/arve",
   "license": "AGPL-3.0-only",
   "skills": "./skills/"
 }

@@ -1,0 +1,55 @@
+/* ARVE chrome, laid over the contentskills dashboard. Uses that page's colours. */
+a.brand{display:grid;grid-template-columns:42px 1fr;column-gap:10px;align-items:center}
+a.brand .arve-mark{grid-row:1 / span 2;width:42px;height:42px;border-radius:12px}
+a.brand span{grid-column:2;margin:0}
+a.brand .arve-word{grid-column:2;font:800 22px/1 "Dash Text",system-ui,sans-serif;letter-spacing:-.03em}
+
+.arve-corner{position:fixed;top:14px;left:14px;z-index:30;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:999px;background:var(--navy,#120c2e);border:1px solid var(--line,#33287a);color:var(--cream,#efeaff);text-decoration:none;font:700 13px/1 "Dash Text",system-ui,sans-serif}
+.arve-corner img{width:22px;height:22px;border-radius:7px}
+
+.arve-dock{position:fixed;right:18px;bottom:18px;z-index:40;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.arve-ask{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;border:0;border-radius:999px;background:var(--accent,#3dffa8);color:var(--accent-ink,#0c0820);font:700 14px/1 "Dash Text",system-ui,sans-serif;box-shadow:0 8px 24px #0008}
+.arve-layer{position:fixed;inset:0;z-index:45;pointer-events:none}
+.arve-drawer{pointer-events:auto}
+.arve-ask img{width:28px;height:28px;border-radius:9px}
+.arve-ask:hover{filter:brightness(1.05)}
+
+.arve-update{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;justify-content:center;gap:12px;align-items:center;padding:8px 16px;background:#241a55;border-bottom:1px solid var(--line,#33287a);color:var(--cream,#efeaff);font:600 14px/1.3 "Dash Text",system-ui,sans-serif}
+.arve-update[hidden]{display:none}
+.arve-update button,.arve-btn{padding:7px 12px;border-radius:999px;border:0;background:var(--accent,#3dffa8);color:var(--accent-ink,#0c0820);font:700 13px/1 "Dash Text",system-ui,sans-serif}
+.arve-btn.ghost{background:transparent;color:var(--cream,#efeaff);border:1px solid var(--line,#33287a)}
+.arve-btn:disabled{opacity:.6}
+
+.arve-drawer{position:fixed;top:0;right:0;bottom:0;z-index:45;width:min(420px,100%);display:flex;flex-direction:column;background:var(--navy,#120c2e);border-left:1px solid var(--line,#33287a);box-shadow:-20px 0 40px #0006}
+.arve-drawer header,.arve-dialog header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line,#33287a)}
+.arve-drawer header b,.arve-dialog header b{font-size:16px}
+.arve-drawer header span,.arve-muted{color:var(--muted,#a39cd6);font-size:12.5px;font-weight:600}
+.arve-drawer header img,.arve-dialog header img{width:36px;height:36px;border-radius:10px}
+.arve-grow{flex:1}
+.arve-x{width:32px;height:32px;border-radius:8px;border:0;background:transparent;color:var(--cream,#efeaff);font-size:20px}
+.arve-log{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.arve-bubble{max-width:92%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.45}
+.arve-bubble.user{align-self:flex-end;background:var(--panel-2,#241a55)}
+.arve-bubble.assistant{align-self:flex-start;background:var(--panel,#1a1340);border:1px solid var(--line,#33287a)}
+.arve-compose{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line,#33287a)}
+.arve-compose textarea{flex:1;resize:none;height:64px;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#33287a);background:var(--ink,#0c0820);color:var(--cream,#efeaff);font:14px/1.4 "Dash Text",system-ui,sans-serif}
+.arve-note{margin:0 16px 8px;color:var(--muted,#a39cd6);font-size:12.5px}
+
+.arve-backdrop{position:fixed;inset:0;z-index:60;background:#070414cc;display:flex;align-items:center;justify-content:center;padding:24px}
+.arve-dialog{width:min(640px,100%);max-height:calc(100vh - 48px);overflow:auto;background:var(--navy,#120c2e);color:var(--cream,#efeaff);border:1px solid var(--line,#33287a);border-radius:18px;box-shadow:0 24px 80px #0006}
+.arve-dialog .body{padding:8px 20px 20px}
+.arve-dialog h2{margin:8px 0;font:750 28px/1.1 "Dash Text",system-ui,sans-serif;letter-spacing:-.03em}
+.arve-dialog p{color:var(--muted,#a39cd6);margin:0 0 12px}
+.arve-steps{display:flex;gap:6px;padding:0 20px}
+.arve-steps i{flex:1;height:4px;border-radius:99px;background:var(--panel,#1a1340)}
+.arve-steps i.on{background:var(--accent,#3dffa8)}
+.arve-row{display:flex;gap:8px;justify-content:flex-end;padding:0 20px 18px}
+.arve-choices{display:flex;flex-direction:column;gap:8px;margin:8px 0 14px}
+.arve-choice{text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#33287a);background:var(--panel,#1a1340);color:inherit}
+.arve-choice.on{border-color:var(--accent,#3dffa8)}
+.arve-choice b{display:block}
+.arve-choice small{color:var(--muted,#a39cd6)}
+.arve-field{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:13px;font-weight:700}
+.arve-field input{padding:8px 10px;border-radius:10px;border:1px solid var(--line,#33287a);background:var(--ink,#0c0820);color:var(--cream,#efeaff);font:14px/1.3 "Dash Text",system-ui,sans-serif;font-weight:500}
+.arve-status{min-height:1.2em;font-size:13px;color:var(--accent,#3dffa8)}
+.arve-hero-logo{width:84px;height:84px;border-radius:22px;display:block;margin-bottom:8px}
