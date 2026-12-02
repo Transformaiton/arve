@@ -10,7 +10,8 @@
   "items": [
     {
       "id": "hud-box",
-      "group": "Word highlight"
+      "group": "Word highlight",
+      "backed": true
     },
     {
       "id": "glow-word",
@@ -22,7 +23,8 @@
     },
     {
       "id": "terminal",
-      "group": "Build-up"
+      "group": "Build-up",
+      "backed": true
     }
   ]
 }
