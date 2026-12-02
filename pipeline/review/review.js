@@ -6,7 +6,7 @@
 // saved through the local server into projects/<name>/review.json, where `npm run review <name>` reads them.
 import {buildTimeline, buildFootageTimeline} from '/pipeline/timeline.js';
 import {sectionsOf, lanesOf, within, touching, referenceOf, sectionAt, secs} from '/pipeline/sections.js';
-import {aiName, loadAiName} from '/arve/ui/agent-name.js';
+import {aiCanEdit, aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
 
 await loadAiName();
 const remakeButton = document.getElementById('remake');
@@ -492,12 +492,13 @@ async function review(name) {
     if (was && !run.running) toast(run.code === 0 ? 'New version ready' : `${aiName()} stopped before finishing`, run.code !== 0);
   }
   remake.addEventListener('click', async () => {
+    if (!aiCanEdit()) { showApply('Editing needs a CLI tool', CLI_ONLY, '', true); return; }
     remake.disabled = true;
     try {
       const r = await fetch(api + 'apply', {method: 'POST'}), out = await r.json().catch(() => ({}));
       if (r.status === 501) {
-        let copied = true; try { await navigator.clipboard.writeText(out.prompt); } catch { copied = false; }
-        showApply(`${aiName()} is not available here`, copied ? 'Copied the request: paste it to your AI.' : out.prompt, '', true);
+        let copied = true; try { if (out.prompt) await navigator.clipboard.writeText(out.prompt); else copied = false; } catch { copied = false; }
+        showApply(out.error || `${aiName()} is not available here`, copied ? 'Copied the request, so you can paste it into the CLI.' : (out.prompt || ''), '', true);
       } else if (!r.ok) toast(out.error || 'Could not start', true);
       else { dismissed = null; toast(`${aiName()} is applying your notes…`); }
     } catch (error) { toast(error.message, true); }

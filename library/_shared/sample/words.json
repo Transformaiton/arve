@@ -1,5 +1,5 @@
 {
- "source": "sample-talking-head.mov",
+ "source": "Royal Dean, the middle 10.367s of a 19s 720x1280 take, scaled to 540x960",
  "transcriber": "faster-whisper small.en (local)",
  "duration": 10.346,
  "words": [

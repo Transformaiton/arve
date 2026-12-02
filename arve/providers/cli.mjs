@@ -15,6 +15,9 @@ export const CLI_PROVIDERS = [
     command: () => process.env.CLAUDE_BIN || 'claude',
     versionArgs: ['--version'],
     promptArgs: prompt => ['-p', prompt, '--output-format', 'text', '--permission-mode', 'acceptEdits'],
+    editFormat: 'claude-stream',
+    editGuide: 'Follow CLAUDE.md in this repository. It imports AGENTS.md. Also follow skills/make-video/SKILL.md.',
+    editArgs: prompt => ['-p', prompt, '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--allowedTools', 'Read,Edit,Write,Glob,Grep,Skill,Bash(npm run *),Bash(node *),Bash(python3 *),Bash(cp *),Bash(ls *),Bash(ffprobe *)'],
     login: 'Install Claude Code, then run claude once and sign in. A claude.ai browser login on its own does not connect ARVE.',
   },
   {
@@ -26,6 +29,9 @@ export const CLI_PROVIDERS = [
     command: () => process.env.CODEX_BIN || 'codex',
     versionArgs: ['--version'],
     promptArgs: prompt => ['exec', '--skip-git-repo-check', prompt],
+    editFormat: 'json',
+    editGuide: 'Follow AGENTS.md and skills/make-video/SKILL.md in this repository.',
+    editArgs: prompt => ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '--ask-for-approval', 'never', prompt],
     login: 'Install the Codex CLI and run codex once to sign in with the ChatGPT plan that includes Codex.',
   },
   {
@@ -38,7 +44,10 @@ export const CLI_PROVIDERS = [
     command: () => process.env.GROK_BIN || 'grok',
     versionArgs: ['--version'],
     promptArgs: prompt => ['-p', prompt],
-    login: 'Install the Grok CLI and sign in once. If your build uses different flags, set GROK_BIN and adjust promptArgs in arve/providers/cli.mjs.',
+    editFormat: 'text',
+    editGuide: 'Follow AGENTS.md, the plugin notes in .grok-plugin/, and skills/make-video/SKILL.md in this repository.',
+    editArgs: prompt => ['-p', prompt, '--yes'],
+    login: 'Install the Grok CLI and sign in once. If your build uses different flags, set GROK_BIN and adjust editArgs in arve/providers/cli.mjs.',
   },
 ];
 

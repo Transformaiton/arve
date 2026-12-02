@@ -12,7 +12,7 @@
 // "Make my video" is refused while change requests are open; it records the approval and runs `node pipeline/make.mjs`.
 import {buildTimeline, pickOf} from '/pipeline/timeline.js';
 import {settings} from '/library/_shared/settings.js';
-import {aiName, loadAiName} from '/arve/ui/agent-name.js';
+import {aiCanEdit, aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
 
 await loadAiName();
 const copyButton = document.getElementById('copy');
@@ -419,7 +419,7 @@ async function board() {
   });
   $('copy').addEventListener('click', async () => {
     const text = `Apply my storyboard changes for ${project} (npm run review ${project}).`;
-    try { await navigator.clipboard.writeText(text); toast(`Copied. Paste it to ${aiName()}.`); } catch { toast(text); }
+    try { await navigator.clipboard.writeText(text); toast(aiCanEdit() ? `Copied. Paste it to ${aiName()}.` : `Copied. ${CLI_ONLY}`); } catch { toast(text); }
   });
 
   // ----- keep in step with Claude: requests it answers, a storyboard it changes, a make that runs
