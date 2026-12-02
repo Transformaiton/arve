@@ -99,19 +99,30 @@ def arc(L, cx, cy, r, a0, a1, width, col, alpha=1.0):
 
 
 # ---------- text: one line, a steady baseline (FFmpeg drawtext with y_align=font) ----------
+def _even(n):
+    """FFmpeg's lavfi colour source emits one pixel less when a side is odd."""
+    n = int(n)
+    return n + (n & 1)
+
+
 @lru_cache(maxsize=512)
 def _kglyphs(s, font, size):
     """Coverage of s at a fixed baseline: rows [0, 1.3 * size) span ascender to descender whatever the letters,
     columns cropped to the ink (2 px margin). (array, ink left offset)."""
     import subprocess, tempfile
     size = max(6, int(size)); pad = size // 3 + 4
-    Wc, Hc = int(size * (len(s) * .95 + 1)) + 2 * pad, int(size * 1.7) + 2 * pad
+    Wc = _even(int(size * (len(s) * .95 + 1)) + 2 * pad)
+    Hc = _even(int(size * 1.7) + 2 * pad)
     with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf-8') as t: t.write(s); name = t.name
     try:
         vf = f"drawtext=fontfile='{FONTS / font}':textfile='{name}':fontsize={size}:fontcolor=white:expansion=none:x={pad}:y={pad}:y_align=font"
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', f'color=c=black:s={Wc}x{Hc}', '-vf', vf, '-frames:v', '1',
                               '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], capture_output=True, check=True).stdout
     finally: os.unlink(name)
+    if len(raw) != Hc * Wc:
+        if Hc and len(raw) % Hc == 0: Wc = len(raw) // Hc
+        elif Wc and len(raw) % Wc == 0: Hc = len(raw) // Wc
+        else: raise RuntimeError(f'glyph frame is {len(raw)} bytes, not {Hc}x{Wc}')
     g = np.frombuffer(raw, np.uint8).reshape(Hc, Wc).astype(np.float32) / 255
     g = g[pad:pad + int(size * 1.3)]
     xs = np.nonzero(g.max(axis=0) > .02)[0]
