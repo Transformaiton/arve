@@ -29,7 +29,7 @@
 //   POST   /api/projects/<name>/apply                     run `claude -p` to apply the open notes and re-make; log in out/apply.log (501 + prompt without Claude Code)
 // Everything that writes checks the request came from a page of this server, and project names are plain folder names.
 import {createServer} from 'node:http';
-import {execFile, spawn, spawnSync} from 'node:child_process';
+import {execFile, spawn} from 'node:child_process';
 import {createReadStream, statSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, appendFileSync, copyFileSync, rmSync} from 'node:fs';
 import {dirname, extname, join, normalize, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -42,14 +42,17 @@ import {approvalStatus, approve} from '../pipeline/approve.mjs';
 import {readSettingsSafe} from '../pipeline/settings.mjs';
 import {themeFile} from '../pipeline/tools.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
+import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product shell injected into every page
+import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
+import {narrateEditor, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, not a hard-coded claude
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style'];
+const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style', 'arve'];   // ARVE: logo, shell and credits assets
 const statuses = ['draft', 'usable', 'rejected'];
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
 };
 const sendJson = (res, code, body) => res.writeHead(code, {'content-type': types['.json'], 'cache-control': 'no-store'}).end(JSON.stringify(body));
@@ -185,24 +188,16 @@ function launchTrim(project, run) {
   console.log(`\n\x1b[1mTrimming ${project}: ${run.spec}\x1b[0m  (log: projects/${project}/out/make.log)`);
 }
 
-// stream-json from `claude -p`: one event per line; tell `say` what Claude says and which commands it runs, in plain words
-function narrate(child, say) {
-  let pending = '';
-  child.stdout.on('data', chunk => {
-    pending += chunk; const lines = pending.split('\n'); pending = lines.pop();
-    for (const line of lines) {
-      let event; try { event = JSON.parse(line); } catch { continue; }
-      for (const part of event.type === 'assistant' ? event.message?.content ?? [] : []) {
-        if (part.type === 'text' && part.text.trim()) say(part.text.trim());
-        else if (part.type === 'tool_use') say(`→ ${part.input?.command ?? `${part.name} ${part.input?.file_path ?? ''}`.trim()}`);
-      }
-      if (event.type === 'result' && event.is_error) say(`Error: ${event.result ?? event.subtype}`);
-    }
-  });
+// ARVE: a missing CLI or an API-key connection answers 501 with the prompt, instead of starting an edit.
+function replyEditor(res, run) {
+  try { return sendJson(res, 202, run()); }
+  catch (error) {
+    if (error.status === 501) return sendJson(res, 501, {error: error.message, prompt: error.prompt, needsCli: Boolean(error.needsCli)});
+    return sendJson(res, 409, {error: error.message});
+  }
 }
-const CLAUDE_TOOLS = 'Read,Edit,Write,Glob,Grep,Skill,Bash(npm run *),Bash(node *),Bash(python3 *),Bash(cp *),Bash(ls *),Bash(ffprobe *)';
 
-// ---------- one note, one section: Claude changes just that section and splices it into the video (npm run patch) ----------
+// ---------- one note, one section: the connected CLI changes just that section and splices it into the video (npm run patch) ----------
 // Several run at once, one per section; the review page and the dashboard show each section's state (out/jobs/).
 const segmentPrompt = (project, mark, section) => `Apply my video note ${mark.id} on ${project}, and only that note. `
   + `It is on section "${section}" (${mark.start.toFixed(2)}–${mark.end.toFixed(2)} s): "${mark.note}". `
@@ -218,24 +213,25 @@ function startSegmentApply(project, id) {
   if (!mark) throw Error(`No note ${id}.`);
   if (mark.status === 'done') throw Error('That note is already done.');
   if (!readStoryboard(project).footage) throw Error('Per-section changes work on talking-head (footage) videos. Use "Make a new version".');
-  if (applies.get(project) && !applies.get(project).finished) throw Error('Claude is applying all the notes to this video right now.');
+  if (applies.get(project) && !applies.get(project).finished) throw Error('Your AI is applying all the notes to this video right now.');
   const section = mark.section || `${mark.start}-${mark.end}`, key = `${project}/${section}`;
   if (busy(project, section) || (segmentRuns.get(key) && !segmentRuns.get(key).finished)) throw Error(`Section ${section} is already being worked on. Add the note and apply it when that finishes.`);
+  const launched = spawnEditor(segmentPrompt(project, mark, section));
   updateMark(data, id, {status: 'in-progress'}); writeReview(root, project, data);
   const log = join(root, 'projects', project, 'out', 'jobs', `${section}.log`);
   mkdirSync(dirname(log), {recursive: true});
-  writeFileSync(log, `# claude -p (apply note ${id} to section ${section})   (${new Date().toISOString()})\n`);
+  writeFileSync(log, `# ${launched.label} (apply note ${id} to section ${section})   (${new Date().toISOString()})\n`);
   const run = {started: Date.now(), lines: []}, tag = `\x1b[35m[${project} · ${section}]\x1b[0m`;
   const say = line => { run.lines.push(line); appendFileSync(log, line + '\n'); if (run.lines.length > 100) run.lines.shift(); setJob(project, section, {step: line.slice(0, 160)}); console.log(`${tag} ${line.length > 200 ? line.slice(0, 200) + '…' : line}`); };
-  const child = spawn(CLAUDE, ['-p', segmentPrompt(project, mark, section), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits', '--allowedTools', CLAUDE_TOOLS], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+  const {child} = launched;
   setJob(project, section, {state: 'editing', marks: [id], note: mark.note.slice(0, 200), pid: child.pid, started: Date.now(), error: null, step: null});
-  narrate(child, say);
+  narrateEditor(child, launched.format, say);
   child.stderr.on('data', chunk => say(String(chunk).trim()));
-  child.on('error', error => say(`Could not start Claude Code: ${error.message}`));
+  child.on('error', error => say(`Could not start ${launched.label}: ${error.message}`));
   child.on('close', code => {
     run.finished = Date.now(); run.code = code;
     const job = readJobs(project)[section];
-    if (code !== 0 || job?.state !== 'done') setJob(project, section, {state: code === 0 && job?.state === 'done' ? 'done' : 'failed', pid: null, error: code === 0 ? (job?.state === 'done' ? null : 'Claude finished without splicing the section in (no npm run patch).') : `Claude stopped (exit ${code}).`});
+    if (code !== 0 || job?.state !== 'done') setJob(project, section, {state: code === 0 && job?.state === 'done' ? 'done' : 'failed', pid: null, error: code === 0 ? (job?.state === 'done' ? null : `${launched.label} finished without splicing the section in (no npm run patch).`) : `${launched.label} stopped (exit ${code}).`});
     console.log(`${tag} \x1b[1m${code === 0 ? 'finished' : `stopped (exit ${code})`}\x1b[0m after ${Math.round((run.finished - run.started) / 1000)} s`);
   });
   run.child = child; segmentRuns.set(key, run);
@@ -254,43 +250,38 @@ function startUndo(project, id) {
   return {section: entry.section, state: 'rendering'};
 }
 
-// ---------- "Make a new version": Claude Code applies the user's open video notes and re-makes, started from the review page ----------
-// Runs `claude -p` headless at the repository root with edits allowed and Bash limited to the project's own commands. Without Claude Code
-// installed the endpoint answers 501 with the prompt, and the page copies it to paste into any coding agent.
+// ---------- "Make a new version": the connected CLI applies the open video notes and re-makes, started from the review page ----------
+// ARVE: Claude Code, Codex CLI, or Grok CLI, from Settings. An API key answers 501.
 const applies = new Map();
-const CLAUDE = process.env.CLAUDE_BIN || 'claude';
 const applyPrompt = project => `Apply my open video notes for ${project} and make a new version of the video. `
   + `Run \`npm run review ${project}\` to list them. Before re-making, copy projects/${project}/out/cut.mp4 to the next free out/cut-v<n>.mp4 so I keep the current version. `
   + `Change only what the notes ask (no new storyboard approval is needed at this stage), then \`npm run make ${project}\` and follow the quality-check skill until it passes. `
   + `Finish by marking each note done: \`npm run review ${project} -- --done <id> "<what you changed>"\`.`;
 const openVideoNotes = project => readReview(root, project).marks.filter(m => m.stage !== 'storyboard' && m.kind !== 'keep' && m.status !== 'done');
-const hasClaude = () => { try { return spawnSync(CLAUDE, ['--version'], {timeout: 10000}).status === 0; } catch { return false; } };
 function applyState(project) {
   const a = applies.get(project);
   return a ? {running: !a.finished, started: a.started, finished: a.finished ?? null, code: a.code ?? null, steps: a.steps, log: a.lines.slice(-40)} : null;
 }
 function startApply(project) {
-  if (applies.get(project) && !applies.get(project).finished) throw Error('Claude is already working on this video.');
+  if (applies.get(project) && !applies.get(project).finished) throw Error('Your AI is already working on this video.');
   if (makes.get(project) && !makes.get(project).finished) throw Error('A make is already running for this project.');
   if (!openVideoNotes(project).length) throw Error('There are no open notes to apply.');
+  const launched = spawnEditor(applyPrompt(project));
   const log = join(root, 'projects', project, 'out', 'apply.log');
   mkdirSync(join(root, 'projects', project, 'out'), {recursive: true});
-  writeFileSync(log, `# claude -p (apply video notes)   (${new Date().toISOString()}, from the review page)\n`);
+  writeFileSync(log, `# ${launched.label} (apply video notes)   (${new Date().toISOString()}, from the review page)\n`);
   const run = {started: Date.now(), lines: [], steps: 0};
-  // every step also goes to this server's terminal (where `npm run dashboard` runs), so they can watch it there
   const tag = `\x1b[35m[${project}]\x1b[0m`;
   const say = line => {
     run.lines.push(line); appendFileSync(log, line + '\n'); if (run.lines.length > 300) run.lines.splice(0, run.lines.length - 300);
     if (line.startsWith('→')) run.steps++;
     console.log(`${tag} ${line.length > 220 ? line.slice(0, 220) + '…' : line}`);
   };
-  console.log(`\n${tag} \x1b[1mClaude is applying ${openVideoNotes(project).length} note(s) from the review page\x1b[0m  (log: projects/${project}/out/apply.log)`);
-  const child = spawn(CLAUDE, ['-p', applyPrompt(project), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits',
-    '--allowedTools', CLAUDE_TOOLS],
-    {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
-  narrate(child, say);
+  console.log(`\n${tag} \x1b[1m${launched.label} is applying ${openVideoNotes(project).length} note(s) from the review page\x1b[0m  (log: projects/${project}/out/apply.log)`);
+  const {child} = launched;
+  narrateEditor(child, launched.format, say);
   child.stderr.on('data', chunk => say(String(chunk).trim()));
-  child.on('error', error => say(`Could not start Claude Code: ${error.message}`));
+  child.on('error', error => say(`Could not start ${launched.label}: ${error.message}`));
   child.on('close', code => {
     run.finished = Date.now(); run.code = code;
     console.log(`${tag} \x1b[1m${code === 0 ? 'Done: new version ready' : `Stopped (exit ${code})`}\x1b[0m after ${Math.round((run.finished - run.started) / 60000)} min\n`);
@@ -327,7 +318,8 @@ function finish(project, file = 'cut.mp4') {
 }
 
 function api(req, res, path) {
-  if (path === '/api/whoami') return sendJson(res, 200, {app: 'contentskills', root});      // lets `npm run link` tell this server from another on the same port
+  if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', upstream: 'contentskills', root});      // ARVE: link.mjs still matches on root
+  if (path.startsWith('/api/arve')) return handleArveApi(req, res, path);      // ARVE: product API, kept out of the upstream routes
   const fin = /^\/api\/projects\/([a-z0-9-]+)\/final$/.exec(path);
   if (fin) {
     const [, project] = fin;
@@ -345,8 +337,7 @@ function api(req, res, path) {
     if (req.method === 'GET') return sendJson(res, 200, {apply: applyState(project), open: openVideoNotes(project).length, prompt: applyPrompt(project)});
     if (req.method !== 'POST') return sendJson(res, 405, {error: 'Method not allowed'});
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
-    if (!hasClaude()) return sendJson(res, 501, {error: 'Claude Code is not installed here.', prompt: applyPrompt(project)});
-    try { return sendJson(res, 202, {apply: startApply(project)}); } catch (error) { return sendJson(res, 409, {error: error.message}); }
+    return replyEditor(res, () => ({apply: startApply(project)}));
   }
   if (req.method === 'GET' && path === '/api/settings') return sendJson(res, 200, readSettingsSafe());   // settings/defaults.json + settings/user.json
   if (req.method === 'GET' && path === '/api/projects') {
@@ -372,14 +363,14 @@ function api(req, res, path) {
     if (write && foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     try {
       if (what === 'review' && req.method === 'GET') return sendJson(res, 200, {...readReview(root, project), versions: versions(project), jobs: readJobs(project), history: history(project)});
-      if (applyId && req.method === 'POST') { if (!hasClaude()) return sendJson(res, 501, {error: 'Claude Code is not installed here.'}); try { return sendJson(res, 202, startSegmentApply(project, applyId)); } catch (error) { return sendJson(res, 409, {error: error.message}); } }
+      if (applyId && req.method === 'POST') return replyEditor(res, () => startSegmentApply(project, applyId));
       if (what === 'review/undo' && req.method === 'POST') return body(req, res, 1000, ({id: entry}) => { try { sendJson(res, 202, startUndo(project, entry)); } catch (error) { sendJson(res, 409, {error: error.message}); } });
       // A section Claude is changing is locked: no new notes there, no edits to its notes' words or range, no deletes
       // (status and reply updates still go through: that is how the run closes them).
       const lockedSection = sec => sec && busy(project, sec);
-      if (what === 'review/marks' && req.method === 'POST') return body(req, res, 20000, input => { if (input.stage !== 'storyboard' && lockedSection(input.section)) return sendJson(res, 423, {error: `Claude is changing ${input.section} right now: notes there are locked until it is done.`}); const data = readReview(root, project), mark = addMark(data, input); onTimeline(project, mark, input.round); writeReview(root, project, data); sendJson(res, 201, mark); });
-      if (id && (req.method === 'PATCH' || req.method === 'POST')) return body(req, res, 20000, patch => { const data = readReview(root, project), was = data.marks.find(m => m.id === id); if (was && lockedSection(was.section) && ['note', 'start', 'end', 'section', 'kind', 'shots'].some(k => k in patch)) return sendJson(res, 423, {error: `Claude is changing ${was.section} right now: this note is locked until it is done.`}); const mark = updateMark(data, id, patch); if (!mark) return sendJson(res, 404, {error: `No mark ${id}`}); if ('start' in patch || 'end' in patch) onTimeline(project, mark, patch.round); writeReview(root, project, data); sendJson(res, 200, mark); });
-      if (id && req.method === 'DELETE') { const data = readReview(root, project), was = data.marks.find(m => m.id === id); if (was && lockedSection(was.section) && was.status !== 'done') return sendJson(res, 423, {error: `Claude is changing ${was.section} right now: this note is locked until it is done.`}); if (!removeMark(data, id)) return sendJson(res, 404, {error: `No mark ${id}`}); writeReview(root, project, data); return sendJson(res, 200, {deleted: id}); }
+      if (what === 'review/marks' && req.method === 'POST') return body(req, res, 20000, input => { if (input.stage !== 'storyboard' && lockedSection(input.section)) return sendJson(res, 423, {error: `Your AI is changing ${input.section} right now: notes there are locked until it is done.`}); const data = readReview(root, project), mark = addMark(data, input); onTimeline(project, mark, input.round); writeReview(root, project, data); sendJson(res, 201, mark); });
+      if (id && (req.method === 'PATCH' || req.method === 'POST')) return body(req, res, 20000, patch => { const data = readReview(root, project), was = data.marks.find(m => m.id === id); if (was && lockedSection(was.section) && ['note', 'start', 'end', 'section', 'kind', 'shots'].some(k => k in patch)) return sendJson(res, 423, {error: `Your AI is changing ${was.section} right now: this note is locked until it is done.`}); const mark = updateMark(data, id, patch); if (!mark) return sendJson(res, 404, {error: `No mark ${id}`}); if ('start' in patch || 'end' in patch) onTimeline(project, mark, patch.round); writeReview(root, project, data); sendJson(res, 200, mark); });
+      if (id && req.method === 'DELETE') { const data = readReview(root, project), was = data.marks.find(m => m.id === id); if (was && lockedSection(was.section) && was.status !== 'done') return sendJson(res, 423, {error: `Your AI is changing ${was.section} right now: this note is locked until it is done.`}); if (!removeMark(data, id)) return sendJson(res, 404, {error: `No mark ${id}`}); writeReview(root, project, data); return sendJson(res, 200, {deleted: id}); }
       if (what === 'review/shots' && req.method === 'POST') return body(req, res, 8e6, ({image, at}) => sendJson(res, 201, {path: saveShot(root, project, image, Number(at))}));
       if (what === 'thumbnails' && req.method === 'POST') return body(req, res, 20000, async ({file, times}) => sendJson(res, 200, {file, thumbs: await thumbnails(project, file, times)}));
     } catch (error) { return sendJson(res, 400, {error: error.message}); }
@@ -413,7 +404,7 @@ function api(req, res, path) {
       }
       if (what === 'approve' && req.method === 'POST') {
         const open = openNotes(project).length;
-        if (open) return sendJson(res, 409, {error: `${open} note(s) on the storyboard are still open. Ask Claude Code to apply them, or delete them, first.`});
+        if (open) return sendJson(res, 409, {error: `${open} note(s) on the storyboard are still open. Apply them from Ask Arve, or delete them, first.`});      // ARVE
         approve(project, 'storyboard page');
         return sendJson(res, 200, {approval: approvalStatus(project)});
       }
@@ -453,7 +444,15 @@ function handle(req, res) {
   try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   if (path.startsWith('/api/')) return api(req, res, path);
   if (path === '/') { res.writeHead(302, {location: '/dashboard/'}).end(); return; }
-  if (path === '/favicon.ico') { res.writeHead(204).end(); return; }      // no icon; answered so browsers do not log an error on every page
+  if (path === '/favicon.ico') {      // ARVE: the mascot, generated from arve/branding/logo-source.jpg
+    try {
+      const icon = join(root, 'arve', 'branding', 'icon.ico'), stat = statSync(icon);
+      res.writeHead(200, {'content-type': types['.ico'], 'content-length': stat.size, 'cache-control': 'no-cache'});
+      if (req.method === 'HEAD') { res.end(); return; }
+      createReadStream(icon).pipe(res);
+    } catch { res.writeHead(204).end(); }
+    return;
+  }
   if (path.endsWith('/')) path += 'index.html';
   const asked = normalize(join(root, path));
   const top = asked.slice(root.length + 1).split(sep)[0];
@@ -464,6 +463,13 @@ function handle(req, res) {
   try { stat = statSync(file); } catch { res.writeHead(404).end('Not found'); return; }
   if (stat.isDirectory()) { res.writeHead(302, {location: path + '/'}).end(); return; }
   const headers = {'content-type': types[extname(file).toLowerCase()] || 'application/octet-stream', 'accept-ranges': 'bytes', 'cache-control': 'no-cache'};
+  if (extname(file).toLowerCase() === '.html') {      // ARVE: one injection point, so upstream pages pick up the shell
+    const branded = Buffer.from(brandHtml(readFileSync(file, 'utf8')));
+    res.writeHead(200, {...headers, 'content-length': branded.length});
+    if (req.method === 'HEAD') { res.end(); return; }
+    res.end(branded);
+    return;
+  }
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (range && (range[1] || range[2])) {
     let start = range[1] ? Number(range[1]) : stat.size - Number(range[2]);

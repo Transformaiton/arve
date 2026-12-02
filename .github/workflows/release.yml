@@ -1,0 +1,61 @@
+# Build the Windows installer and publish it to GitHub Releases when a version tag is pushed.
+# Day to day: bump "version" in package.json, commit, tag vX.Y.Z, push the tag.
+# The app's electron-updater reads latest.yml from that release.
+#
+# Code signing is not set up. The installer is unsigned, so Windows SmartScreen warns.
+# See docs/MASTER_PLAN.md ("Code signing").
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test the ARVE layer
+        run: npm run arve:test
+
+      # The release has to exist before electron-builder uploads. Otherwise the
+      # installer upload races the "create release" call and only the blockmap lands.
+      - name: Open the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release view "${{ github.ref_name }}" || gh release create "${{ github.ref_name }}" --title "${{ github.ref_name }}" --notes "ARVE ${{ github.ref_name }}"
+
+      - name: Build the installer
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win nsis --publish always
+
+      - name: Upload anything the publisher missed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist -File | Where-Object { $_.Name -match '\.exe$|\.blockmap$|^latest\.yml$' })
+          if ($files.Count -eq 0) { throw 'No installer was built in dist/.' }
+          gh release upload "${{ github.ref_name }}" --clobber @($files.FullName)
+          $names = @(gh release view "${{ github.ref_name }}" --json assets --jq '.assets[].name')
+          Write-Host ($names -join "`n")
+          if (-not ($names | Select-String -Pattern '^ARVE-Setup-.*\.exe$' -Quiet)) { throw 'The setup exe is not on the release.' }
+          if (-not ($names | Select-String -Pattern '^latest\.yml$' -Quiet)) { throw 'latest.yml is not on the release, so auto-update cannot see this version.' }

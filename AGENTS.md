@@ -1,3 +1,7 @@
+# ARVE (this fork)
+
+This folder is **ARVE**, the Advertise Robot Video Editor (https://github.com/Transformaiton/arve), a fork of contentskills. Product code lives in `arve/` (desktop shell, branding, AI connections, Higgsfield). Do not clone `blotato/contentskills` over this folder. Upstream sync is `docs/UPSTREAM.md`. The playbook below is the video engine and still applies when making a video. `npm run dev` opens the desktop app. `npm run dist` builds the Windows installer.
+
 # ContentSkills video — instructions for coding agents
 
 **Setup, first thing.** When the user says "setup", "set me up", "set up contentskills" or "setup blotato/contentskills":

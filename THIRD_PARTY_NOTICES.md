@@ -17,6 +17,20 @@ Not bundled, downloaded by `npm run setup` into `.tools/` (git-ignored): the Kok
 model, a headless Chrome, and the Python packages named in `pipeline/requirements-*.txt`. Each is used under its own
 licence.
 
+## Desktop app (ARVE)
+
+The Windows shell adds these, on top of the list above:
+
+| What | Where | Licence |
+| --- | --- | --- |
+| Electron | npm `electron` (dev) / the installed app runtime | MIT |
+| electron-updater | npm `electron-updater` | MIT |
+| electron-builder | npm `electron-builder` (dev, not shipped in the app) | MIT |
+| FFmpeg binary | npm `ffmpeg-static` | GPL-3.0-or-later (the binary). Source: https://ffmpeg.org and https://github.com/eugeneware/ffmpeg-static |
+| ffprobe binary | npm `ffprobe-static` | The package metadata is MIT; the binary is FFmpeg's ffprobe, GPL-3.0-or-later. Source: https://ffmpeg.org |
+
+FFmpeg is bundled so the installed app can edit without a separate install. You can replace both binaries (`ARVE_FFMPEG` and `ARVE_FFPROBE`). Combining them with this AGPL program keeps the result under AGPL-3.0-only for ARVE's own code and GPL-3.0-or-later for the FFmpeg binaries.
+
 ## Sound and music
 
 Every sound effect in `library/_shared/sfx/` is synthesized by this project's own code

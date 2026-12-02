@@ -21,11 +21,11 @@
     const example = p => p.archived || /-(demo|example)$/.test(p.name);      // archived: projects/<name>/archived.json
     const own = projects.filter(p => !example(p)), demos = projects.filter(example);
     if (limit) {
-      list.innerHTML = own.length ? own.slice(0, limit).map(row).join('') : '<li class="empty">No videos yet. Ask Claude to make one.</li>';
+      list.innerHTML = own.length ? own.slice(0, limit).map(row).join('') : '<li class="empty">No videos yet. Ask Arve to make one.</li>';
       if (seeAll && own.length > limit) { seeAll.textContent = `See all ${own.length}`; seeAll.hidden = false; }
       return;
     }
-    list.innerHTML = (own.length ? own.map(row).join('') : '<li class="empty">No videos yet. Ask Claude to make one.</li>')
+    list.innerHTML = (own.length ? own.map(row).join('') : '<li class="empty">No videos yet. Ask Arve to make one.</li>')
       + (demos.length ? `<li><details class="demos"><summary>Examples and tests (${demos.length})</summary><ol>${demos.map(row).join('')}</ol></details></li>` : '');
     const finals = own.filter(p => p.review?.final && !p.review?.open).length;
     const tally = document.getElementById('tally'); if (tally) tally.textContent = `${own.length} of yours: ${finals} final, ${own.length - finals} in progress${demos.length ? ` · ${demos.length} examples` : ''}.`;

@@ -1,7 +1,44 @@
-# ContentSkills
+# ARVE
 
-Complete set of AI agent skills for content creation, including AI video editor, writing scripts, storyboard,
-scheduling to social media, and setting up DM automations to drive sales.
+**Advertise Robot Video Editor.** A free Windows app for [AdvertiseRobot.com](https://advertiserobot.com) members.
+Arve, the robot, walks you through connecting your own AI, importing a video and making an edit. The editor
+underneath is [contentskills](https://github.com/blotato/contentskills) by Blotato (AGPL-3.0). Their copyright
+stays in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+![Arve, the robot mascot](arve/branding/icon-256.png)
+
+## Install (Windows)
+
+1. Open the [latest release](https://github.com/Transformaiton/arve/releases/latest).
+2. Download `ARVE-Setup-<version>.exe` and run it.
+3. Windows SmartScreen will warn until the app is code-signed (see [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md)). Choose **More info**, then **Run anyway**.
+4. Open **ARVE** from the Start menu or the desktop shortcut. There is no terminal.
+5. Arve asks you to connect an AI, import a video and install the one-time editing tools (about 2 GB: voice, transcription, effects).
+
+The app checks GitHub Releases on launch. When a newer version is published, the window shows **Update available** and **Update now**.
+
+## Develop
+
+Node 22 or newer. From this folder:
+
+```bash
+npm install
+npm run dev          # Electron window, live server, bundled ffmpeg
+npm run dashboard    # the same editor in a browser, no Electron
+npm run icons        # rebuild icon.ico and the PNG sizes from arve/branding/logo-source.jpg
+npm run arve:test
+npm run dist         # Windows installer (run on Windows, or let GitHub Actions do it)
+```
+
+`npm run dist` writes `dist/ARVE-Setup-<version>.exe`. Publishing happens in GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`). Day to day: commit, bump `version` in `package.json`, tag `vX.Y.Z`, push the tag. See [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) and [docs/UPSTREAM.md](docs/UPSTREAM.md).
+
+The logo source is `arve/branding/logo-source.jpg`. Replace that file and run `npm run icons` to change the mascot everywhere, including the chest mark.
+
+## What the upstream project is
+
+Complete set of AI agent skills for content creation, including the video editor, writing scripts, storyboard,
+scheduling to social media, and setting up DM automations to drive sales. ARVE keeps that engine and adds the
+desktop app, the in-app chat, and packaging.
 
 ![100 looks from one take: effects, themes, filters, captions, text, 3D, charts, app UI, transitions and finished reels](gallery/showcase/showcase-16x9.jpg)
 
@@ -18,23 +55,18 @@ scheduling to social media, and setting up DM automations to drive sales.
 </tr>
 </table>
 
-## Install
+## Using it with an AI agent as well
 
-ContentSkills works with any AI agent - Claude Code, ChatGPT Codex, Grokbot, Hermes, Cursor, OpenClaw, Gemini CLI,
-GitHub Copilot and more.
-
-To install it, just tell your AI agent:
+The desktop app has its own chat (Ask Arve). You can still open this folder in Claude Code, Codex or another agent.
+Tell it:
 
 ```text
-setup https://github.com/blotato/contentskills
+setup https://github.com/Transformaiton/arve
 ```
-
-As a Claude Code plugin: `/plugin marketplace add blotato/contentskills`, then
-`/plugin install contentskills --marketplace blotato/contentskills`
 
 ## How to use it
 
-Open Claude Code in the `~/contentskills` folder and ask. Drag a video into the chat when a prompt needs one.
+Open ARVE and ask Arve, or open an agent in this folder. Drag a video into the chat when a prompt needs one.
 
 | To | Say |
 | --- | --- |
@@ -48,11 +80,8 @@ Open Claude Code in the `~/contentskills` folder and ask. Drag a video into the 
 | Post to social media | `post this video to Instagram and TikTok` |
 
 > [!IMPORTANT]
-> **Your videos live in the dashboard: http://localhost:4600/dashboard/**
->
-> Open it in your web browser (Chrome, Safari or any other). It shows every video you have made, the storyboards
-> waiting for your approval and the full effects library. If the page does not load, say **"open my dashboard"** and Claude starts it and gives you the right link (it can be
-> a slightly different number, like 4601, if another app is using 4600).
+> **In the app, your videos are the library on the left.** A dev checkout also serves them at
+> `http://localhost:4600/dashboard/` (`npm run link` prints the real address if 4600 is taken).
 
 Claude sends a link to a storyboard before it makes a video. Press **Make my video** to approve, then mark any changes
 on the review page.
@@ -152,8 +181,16 @@ Browse it all playing live on the dashboard.
 ### Project layout
 
 ```text
-contentskills/
+.  (this repository, the ARVE app)
+├── NOTICE               Upstream credit (contentskills by Blotato) and the AGPL terms
 ├── AGENTS.md            Instructions for every coding agent. CLAUDE.md and GEMINI.md just import it.
+├── arve/                The ARVE product: desktop app, branding, AI providers, Higgsfield, onboarding
+│   ├── desktop/           Electron main process (window, updater, no terminal)
+│   ├── ui/                Shell injected into the editor pages
+│   ├── providers/         Claude Code, Codex, Grok CLI, and Anthropic / OpenAI / xAI API keys
+│   ├── engines/           Higgsfield (Seedance) integration point
+│   ├── branding/          Swappable logo source and generated icons
+│   └── runtime/           Bundled ffmpeg/ffprobe path, uv download, first-run setup
 ├── skills/              The agent skills, one folder each with a SKILL.md (also linked as .claude/skills)
 │   ├── setup/             "setup blotato/contentskills": checks tools, runs npm run setup, opens the dashboard
 │   ├── make-video/        The video playbook: faceless videos, talking-head edits, storyboards, re-makes
@@ -200,8 +237,15 @@ Created on your computer, never committed:
                          Python environments and a headless browser
 ```
 
-## License
+## Credits and licence
 
-The code is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`); see [LICENSE](LICENSE).
-Fonts, models and other third-party files keep their own licences. The licence covers the code, not the videos you make
-with it, and it gives no rights in media you bring yourself.
+ARVE is maintained by [AdvertiseRobot](https://advertiserobot.com) (Royal Dean, [Transformaiton](https://transformaiton.com))
+and is free for AdvertiseRobot.com members. The source is public.
+
+The video engine, themes, skills and pipeline are **contentskills by Blotato**:
+https://github.com/blotato/contentskills
+
+The code is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`); see [LICENSE](LICENSE)
+and [NOTICE](NOTICE). Fonts, models, Electron and the bundled FFmpeg binaries keep their own licences
+([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). The licence covers the code, not the videos you make with it, and
+it gives no rights in media you bring yourself.
