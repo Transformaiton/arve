@@ -147,7 +147,7 @@ In rough order. Each one should land as its own version tag so members get it fr
 
 ## What Royal still has to do
 
-- Replace `arve/branding/logo-source.jpg` with the original v1 file if the reconstruction should not ship, then `npm run icons`.
+- The v1 logo, including the Xi chest mark, is `arve/branding/logo-source.jpg`. Replace that file and run `npm run icons` if the mascot changes. The published v0.1.0 installer still has the earlier reconstruction until the next tag.
 - Push a `v*` tag once this branch is on `main` (or tag the branch if a release is wanted before merge). CI needs Actions enabled on the repository. No extra secret: `GITHUB_TOKEN` publishes the release. The repository is public, so installed apps can read the release without a token.
 - Install Claude Code, Codex or the Grok CLI on a machine and sign in once, or paste an API key in Settings, to talk to a real model. The tests do not call a paid API.
 - Decide on a signing certificate before a wide member release.
