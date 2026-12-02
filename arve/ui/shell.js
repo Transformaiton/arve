@@ -388,7 +388,15 @@ function mountUpdate() {
   }
 }
 
+/** The combiner screenshots /pipeline/draft/?render=1, and piece stills use stage.html.
+ *  Product chrome must not be in those frames. */
+function rendering() {
+  if (new URLSearchParams(location.search).get('render') === '1') return true;
+  return /\/stage\.html$/.test(location.pathname);
+}
+
 function mount() {
+  if (rendering()) return;
   paintBrand();
   if (!document.getElementById('arve-dock')) {
     const dock = h('div', {id: 'arve-dock', class: 'arve-dock'},

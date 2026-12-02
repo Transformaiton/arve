@@ -1,226 +1,101 @@
 {
- "source": "Royal Dean, the middle 10.367s of a 19s 720x1280 take, scaled to 540x960",
+ "source": "Royal Dean, middle 10.367s of a 19s 720x1280 take, scaled to 540x960 (clip.mp4)",
  "transcriber": "faster-whisper small.en (local)",
- "duration": 10.346,
+ "duration": 10.367,
  "words": [
   {
-   "text": "I",
-   "start": 0,
-   "end": 0.1
+   "text": "commercial,",
+   "start": 0.0,
+   "end": 0.42
   },
   {
-   "text": "can",
-   "start": 0.1,
-   "end": 0.2
+   "text": "all",
+   "start": 1.3,
+   "end": 1.46
   },
   {
-   "text": "tell",
-   "start": 0.2,
-   "end": 0.32
+   "text": "AI.",
+   "start": 1.46,
+   "end": 1.9
   },
   {
-   "text": "you",
-   "start": 0.32,
-   "end": 0.44
-  },
-  {
-   "text": "at",
-   "start": 0.44,
-   "end": 0.52
-  },
-  {
-   "text": "least",
-   "start": 0.52,
-   "end": 0.64
-  },
-  {
-   "text": "five",
-   "start": 0.64,
-   "end": 1.02
-  },
-  {
-   "text": "ways",
-   "start": 1.02,
-   "end": 1.24
-  },
-  {
-   "text": "to",
-   "start": 1.24,
-   "end": 1.44
-  },
-  {
-   "text": "make",
-   "start": 1.44,
-   "end": 1.54
-  },
-  {
-   "text": "money",
-   "start": 1.54,
-   "end": 1.72
-  },
-  {
-   "text": "as",
-   "start": 1.72,
-   "end": 1.88
-  },
-  {
-   "text": "a",
-   "start": 1.88,
-   "end": 2
-  },
-  {
-   "text": "creator,",
-   "start": 2,
-   "end": 2.22
-  },
-  {
-   "text": "but",
-   "start": 2.4,
-   "end": 2.48
-  },
-  {
-   "text": "most",
-   "start": 2.48,
-   "end": 2.7
-  },
-  {
-   "text": "creators",
-   "start": 2.7,
-   "end": 2.92
-  },
-  {
-   "text": "don't",
-   "start": 2.92,
+   "text": "One",
+   "start": 3.04,
    "end": 3.26
   },
   {
-   "text": "know",
+   "text": "minute,",
    "start": 3.26,
-   "end": 3.54
+   "end": 3.56
   },
   {
-   "text": "this,",
-   "start": 3.54,
-   "end": 3.74
+   "text": "three",
+   "start": 4.12,
+   "end": 4.22
   },
   {
-   "text": "and",
-   "start": 3.84,
-   "end": 3.92
+   "text": "businesses,",
+   "start": 4.22,
+   "end": 4.68
   },
   {
-   "text": "that's",
-   "start": 3.92,
-   "end": 4.14
+   "text": "zero",
+   "start": 5.98,
+   "end": 6.18
   },
   {
-   "text": "why",
-   "start": 4.14,
-   "end": 4.42
+   "text": "filming",
+   "start": 6.18,
+   "end": 6.56
   },
   {
-   "text": "they",
-   "start": 4.42,
-   "end": 4.64
+   "text": "days.",
+   "start": 6.56,
+   "end": 6.86
   },
   {
-   "text": "burn",
-   "start": 4.64,
-   "end": 4.8
+   "text": "If",
+   "start": 7.64,
+   "end": 7.78
   },
   {
-   "text": "out.",
-   "start": 4.8,
-   "end": 5.06
+   "text": "we",
+   "start": 7.78,
+   "end": 8.0
   },
   {
-   "text": "Post",
-   "start": 5.28,
-   "end": 5.38
+   "text": "can",
+   "start": 8.0,
+   "end": 8.16
   },
   {
-   "text": "every",
-   "start": 5.38,
-   "end": 5.6
+   "text": "do",
+   "start": 8.16,
+   "end": 8.34
   },
   {
-   "text": "day,",
-   "start": 5.6,
-   "end": 5.86
+   "text": "that,",
+   "start": 8.34,
+   "end": 8.74
   },
   {
-   "text": "they",
-   "start": 6.22,
-   "end": 6.38
+   "text": "imagine",
+   "start": 9.56,
+   "end": 9.82
   },
   {
-   "text": "grow,",
-   "start": 6.38,
-   "end": 6.66
+   "text": "what",
+   "start": 9.82,
+   "end": 10.12
   },
   {
-   "text": "they",
-   "start": 6.96,
-   "end": 7.1
+   "text": "we",
+   "start": 10.12,
+   "end": 10.26
   },
   {
-   "text": "hope",
-   "start": 7.1,
-   "end": 7.28
-  },
-  {
-   "text": "they're",
-   "start": 7.28,
-   "end": 7.52
-  },
-  {
-   "text": "gonna",
-   "start": 7.52,
-   "end": 7.62
-  },
-  {
-   "text": "get",
-   "start": 7.62,
-   "end": 7.84
-  },
-  {
-   "text": "paid",
-   "start": 7.84,
-   "end": 8.1
-  },
-  {
-   "text": "by",
-   "start": 8.1,
-   "end": 8.4
-  },
-  {
-   "text": "the",
-   "start": 8.4,
-   "end": 8.58
-  },
-  {
-   "text": "social",
-   "start": 8.58,
-   "end": 8.8
-  },
-  {
-   "text": "media",
-   "start": 8.8,
-   "end": 9.12
-  },
-  {
-   "text": "platforms,",
-   "start": 9.12,
-   "end": 9.68
-  },
-  {
-   "text": "and",
-   "start": 9.98,
-   "end": 10.16
-  },
-  {
-   "text": "then\u2026",
-   "start": 10.16,
+   "text": "can",
+   "start": 10.26,
    "end": 10.34
   }
  ]

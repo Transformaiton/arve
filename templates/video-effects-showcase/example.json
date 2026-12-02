@@ -2,25 +2,26 @@
   "title": "Video effects showcase",
   "command": "/effects",
   "command_desc": "video effects for your clips",
+  "stamp_text": "Edited by ARVE",
   "items": [
     {
       "name": "gta6-title",
       "desc": "a game-cover title over you",
-      "video": "../../gallery/reels/craziest-claude-gta6.mp4",
+      "video": "../../gallery/reels/arve-gta6.mp4",
       "from": 0,
       "to": 3
     },
     {
       "name": "charts",
       "desc": "charts that draw as you speak",
-      "video": "../../gallery/reels/claude-edited-this-video.mp4",
+      "video": "../../gallery/reels/arve-edited-this-video.mp4",
       "from": 21,
       "to": 24
     },
     {
       "name": "3d-city",
       "desc": "a 3D city behind your words",
-      "video": "../../gallery/reels/craziest-claude-gta6.mp4",
+      "video": "../../gallery/reels/arve-gta6.mp4",
       "from": 15,
       "to": 18.4,
       "full": 1.4
@@ -28,16 +29,16 @@
     {
       "name": "editorial",
       "desc": "big serif headlines",
-      "video": "../../gallery/reels/claude-edited-this-video-editorial.mp4",
+      "video": "../../gallery/reels/arve-edited-this-video-editorial.mp4",
       "from": 0,
       "to": 3
     },
     {
       "name": "counter",
       "desc": "a number that counts up",
-      "video": "../../gallery/reels/career-ops-mushroom.mp4",
-      "from": 23.5,
-      "to": 26.5,
+      "video": "../../gallery/reels/arve-howto.mp4",
+      "from": 6,
+      "to": 9,
       "full": 1.0
     }
   ],
@@ -46,7 +47,7 @@
     "start": 0
   },
   "cta": {
-    "keyword": "claude",
+    "keyword": "ARVE",
     "greeting": "Evening",
     "more": 15
   }

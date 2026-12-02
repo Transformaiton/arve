@@ -1,6 +1,6 @@
 # Video effects showcase
 
-The Claude app (Code tab) running a slash command on your clip, item after item. Earlier name: `effects-showcase`. Fast pacing: about 3 s per item. `gallery/reels/library-showcase-20.mp4` was made with it.
+The Claude app (Code tab) running a slash command on your clip, item after item. Earlier name: `effects-showcase`. Fast pacing: about 3 s per item. The gallery reel of Royal's take in this spirit is `gallery/reels/arve-effects-showcase.mp4` (footage pipeline, his own captions). This template is the slash-command cut and stays silent unless you add a voice.
 
 Per item:
 

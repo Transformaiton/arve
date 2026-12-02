@@ -121,11 +121,18 @@ def camera(f, m, face, zoom, cx, cy):
 
 
 # ---------- text and layers (RGBA float, straight alpha) ----------
+def _even(n):
+    """FFmpeg's lavfi colour source emits one pixel less when a side is odd, which used to crash the reshape."""
+    n = int(n)
+    return n + (n & 1)
+
+
 @lru_cache(maxsize=256)
 def _glyphs(s, font, size, border):
     """Coverage (float 0..1) of s drawn white on black by FFmpeg, uncropped, at a fixed origin."""
     size = max(6, int(size)); border = max(0, int(border)); pad = border + size // 3 + 4
-    Wc, Hc = int(size * (len(s) * .95 + 1)) + 2 * pad, int(size * 1.7) + 2 * pad
+    Wc = _even(int(size * (len(s) * .95 + 1)) + 2 * pad)
+    Hc = _even(int(size * 1.7) + 2 * pad)
     with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False, encoding='utf-8') as t: t.write(s); name = t.name
     try:
         vf = (f"drawtext=fontfile='{FONTS / font}':textfile='{name}':fontsize={size}:fontcolor=white"
@@ -133,6 +140,10 @@ def _glyphs(s, font, size, border):
         raw = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', f'color=c=black:s={Wc}x{Hc}', '-vf', vf, '-frames:v', '1',
                               '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], capture_output=True, check=True).stdout
     finally: os.unlink(name)
+    if len(raw) != Hc * Wc:
+        if Hc and len(raw) % Hc == 0: Wc = len(raw) // Hc
+        elif Wc and len(raw) % Wc == 0: Hc = len(raw) // Wc
+        else: raise RuntimeError(f'glyph frame is {len(raw)} bytes, not {Hc}x{Wc}')
     return np.frombuffer(raw, np.uint8).reshape(Hc, Wc).astype(np.float32) / 255
 
 

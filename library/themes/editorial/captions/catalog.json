@@ -5,12 +5,12 @@
   "usage": "In a storyboard: {\"captions\": \"column\"}. column is the theme default and reads on any footage; column-paper for dark backdrops, column-wine as an accent, rise for the masked word-by-word reveal, one-word for a stretch read word by word, underline on paper cards, small-caps under a busy graphic. Words in \"emphasis\" are italic; level 2 stands alone. Styles: library/themes/editorial/captions/styles.js.",
   "groups": ["Boxed serif", "Reveal", "Quiet"],
   "items": [
-    {"id": "column", "group": "Boxed serif"},
-    {"id": "column-paper", "group": "Boxed serif"},
-    {"id": "column-wine", "group": "Boxed serif"},
-    {"id": "rise", "group": "Reveal"},
-    {"id": "one-word", "group": "Reveal"},
-    {"id": "underline", "group": "Quiet"},
-    {"id": "small-caps", "group": "Quiet"}
+    {"id": "column", "group": "Boxed serif", "backed": true},
+    {"id": "column-paper", "group": "Boxed serif", "backed": true},
+    {"id": "column-wine", "group": "Boxed serif", "backed": true},
+    {"id": "rise", "group": "Reveal", "backed": true},
+    {"id": "one-word", "group": "Reveal", "backed": true},
+    {"id": "underline", "group": "Quiet", "backed": true},
+    {"id": "small-caps", "group": "Quiet", "backed": true}
   ]
 }
