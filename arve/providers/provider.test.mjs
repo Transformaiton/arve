@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chmodSync, mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {completeApi} from './api.mjs';
@@ -9,10 +9,10 @@ import {publicSettings, readSettings, writeSettings} from './store.mjs';
 
 test('a subscription CLI is driven by its stdout', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'arve-cli-'));
-  const bin = join(dir, 'fake-claude');
-  writeFileSync(bin, '#!/usr/bin/env node\nprocess.stdout.write("cut the hook\\n");\n');
-  chmodSync(bin, 0o755);
-  const text = await runCli({command: bin, args: ['-p', 'shorten the opening']});
+  const script = join(dir, 'fake-claude.mjs');
+  // Node itself is the program, so this runs on Windows too (a shebang file does not).
+  writeFileSync(script, 'process.stdout.write("cut the hook\\n");\n');
+  const text = await runCli({command: process.execPath, args: [script, '-p', 'shorten the opening']});
   assert.equal(text, 'cut the hook');
 });
 
