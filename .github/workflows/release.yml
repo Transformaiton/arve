@@ -25,6 +25,19 @@ jobs:
         with:
           lfs: true
 
+      # actions/checkout lfs:true smudges pointers into the real files. If that
+      # step is skipped, electron-builder packs the ~130-byte pointer text.
+      - name: Confirm Git LFS media is the real files
+        shell: pwsh
+        run: |
+          $clip = "library/_shared/sample/clip.mp4"
+          $len = (Get-Item $clip).Length
+          $head = [System.IO.File]::ReadAllText($clip).Substring(0, [Math]::Min(40, $len))
+          Write-Host "sample clip bytes: $len"
+          if ($len -lt 100000 -or $head.StartsWith("version https://git-lfs")) {
+            throw "sample clip is $len bytes ($head). Checkout did not pull Git LFS, so the installer would ship a pointer."
+          }
+
       - name: Node 22
         uses: actions/setup-node@v4
         with:
