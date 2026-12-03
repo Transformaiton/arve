@@ -7,6 +7,7 @@
 import {buildTimeline, buildFootageTimeline} from '/pipeline/timeline.js';
 import {sectionsOf, lanesOf, within, touching, referenceOf, sectionAt, secs} from '/pipeline/sections.js';
 import {aiCanEdit, aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
+import {mountLibrary} from './library.js';
 
 await loadAiName();
 const remakeButton = document.getElementById('remake');
@@ -85,6 +86,12 @@ async function review(name) {
   const hasVideo = () => Boolean(video.getAttribute('src'));
   const now = () => hasVideo() ? Math.min(D, video.currentTime) : state.time;
   function seek(t) { t = Math.max(0, Math.min(D - .5 / fps, t)); state.time = t; if (hasVideo()) video.currentTime = t; }
+  const remembered = Number(sessionStorage.getItem('arve-review-time'));
+  if (Number.isFinite(remembered) && remembered > 0) {
+    sessionStorage.removeItem('arve-review-time');
+    const go = () => seek(remembered);
+    if (video.readyState >= 1) go(); else video.addEventListener('loadedmetadata', go, {once: true});
+  }
   const step = n => { video.pause(); seek((Math.floor(now() * fps + 1e-3) + n + .5) / fps); };        // the middle of the frame, so the picture is that frame for certain
   const toggle = () => { if (!hasVideo()) return; if (video.paused) { if (state.sel && state.loop && (now() < state.sel.start - .05 || now() >= state.sel.end - 1 / fps)) seek(state.sel.start); else if (now() >= D - 1.5 / fps) seek(0); video.play().catch(() => {}); } else video.pause(); };
   $('play').addEventListener('click', toggle); video.addEventListener('click', toggle);
@@ -542,6 +549,8 @@ async function review(name) {
 
   drawSelection(); await refresh(); restoreDraft(); setZoom(1); refreshApply().catch(() => {}); refreshFinal().catch(() => {});
   setInterval(() => { if (!document.hidden) { refresh().catch(() => {}); refreshApply().catch(() => {}); refreshFinal().catch(() => {}); } }, 4000);
-  window.__review = {state, sections, select, seek};      // for checks from a console or a headless browser
+  try { mountLibrary({project: name, theme: storyboard.theme || 'modern', time: now, video, track, timeAt}); }
+  catch (error) { console.error(error); }
+  window.__review = {state, sections, select, seek, timeAt};      // for checks from a console or a headless browser
   window.__ready = true;
 }
