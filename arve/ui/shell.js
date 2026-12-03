@@ -114,7 +114,7 @@ const STEPS = [
       h('img', {class: 'arve-hero-logo', alt: 'Arve', src: '/arve/branding/icon-256.png'}),
       h('h2', {}, "I'm Arve."),
       h('p', {}, 'I edit short videos with you. ARVE is free for AdvertiseRobot.com members, and the source stays public.'),
-      h('p', {}, 'The engine underneath is contentskills by Blotato. Their name stays in Credits. What you see from here is me.'),
+      h('p', {}, 'Your videos stay on this computer. On the review page, park the playhead and add a look, effect or caption from the library on the right.'),
     ),
   },
   {
@@ -296,8 +296,6 @@ function showCredits() {
     h('div', {class: 'body'},
       h('h2', {}, info.product),
       h('p', {}, info.notice),
-      h('p', {}, `Upstream: ${info.upstream.name} by ${info.upstream.author}.`),
-      h('p', {}, h('a', {href: info.upstream.url, target: '_blank', rel: 'noreferrer'}, info.upstream.url)),
       h('p', {}, `License ${info.license}. ${info.publisher}: `, h('a', {href: info.publisherUrl, target: '_blank', rel: 'noreferrer'}, info.publisherUrl)),
     ),
     h('div', {class: 'arve-row'}, h('button', {type: 'button', class: 'arve-btn', onclick: showSettings}, 'Back')),

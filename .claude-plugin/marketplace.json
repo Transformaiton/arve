@@ -8,10 +8,10 @@
     {
       "name": "arve",
       "source": "./",
-      "description": "ARVE, the Advertise Robot Video Editor, on the contentskills engine: videos made locally, plus skills for writing, grading, repurposing and scheduling posts."
+      "description": "ARVE, the Advertise Robot Video Editor: videos made locally, plus skills for writing, grading, repurposing and scheduling posts."
     }
   ],
   "metadata": {
-    "description": "ARVE by AdvertiseRobot: a desktop video editor forked from contentskills."
+    "description": "ARVE by AdvertiseRobot: a desktop video editor."
   }
 }

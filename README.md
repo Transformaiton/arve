@@ -1,9 +1,8 @@
 # ARVE
 
 **Advertise Robot Video Editor.** A free Windows app for [AdvertiseRobot.com](https://advertiserobot.com) members.
-Arve, the robot, walks you through connecting your own AI, importing a video and making an edit. The editor
-underneath is [contentskills](https://github.com/blotato/contentskills) by Blotato (AGPL-3.0). Their copyright
-stays in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Arve, the robot, walks you through connecting your own AI, importing a video and making an edit.
+The source is public under AGPL-3.0-only. See [NOTICE](NOTICE) and [LICENSE](LICENSE).
 
 ![Arve, the robot mascot](arve/branding/icon-256.png)
 
@@ -30,28 +29,28 @@ npm run arve:test
 npm run dist         # Windows installer (run on Windows, or let GitHub Actions do it)
 ```
 
-`npm run dist` writes `dist/ARVE-Setup-<version>.exe`. Publishing happens in GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`). Day to day: commit, bump `version` in `package.json`, tag `vX.Y.Z`, push the tag. See [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md) and [docs/UPSTREAM.md](docs/UPSTREAM.md).
+`npm run dist` writes `dist/ARVE-Setup-<version>.exe`. Publishing happens in GitHub Actions when a `v*` tag is pushed (`.github/workflows/release.yml`). Day to day: commit, bump `version` in `package.json`, tag `vX.Y.Z`, push the tag. See [docs/MASTER_PLAN.md](docs/MASTER_PLAN.md).
 
 The logo source is `arve/branding/logo-source.jpg`. Replace that file and run `npm run icons` to change the mascot everywhere, including the chest mark.
 
-## What the upstream project is
+## What you can make
 
-Complete set of AI agent skills for content creation, including the video editor, writing scripts, storyboard,
-scheduling to social media, and setting up DM automations to drive sales. ARVE keeps that engine and adds the
-desktop app, the in-app chat, and packaging.
+Short vertical videos: a talking-head edit, a faceless video with a free local voice, themes, effects,
+captions and a review page where you place them yourself. ARVE also includes writing skills (scripts,
+posts, a weekly studio) and optional scheduling.
 
 ![100 looks from one take: effects, themes, filters, captions, text, 3D, charts, app UI, transitions and finished reels](gallery/showcase/showcase-16x9.jpg)
 
 <table>
 <tr>
-<td><video src="https://github.com/user-attachments/assets/149e3696-3a25-4556-acd2-c43e0c1fb3ca" controls></video></td>
-<td><video src="https://github.com/user-attachments/assets/f262ba4e-1462-467f-b69c-c5422015d6f6" controls></video></td>
-<td><video src="https://github.com/user-attachments/assets/91ab3a73-bae9-485a-a6c3-ada4370a9d89" controls></video></td>
+<td><video src="gallery/reels/arve-edited-this-video-modern.mp4" poster="docs/readme/themes/modern.jpg" controls playsinline></video></td>
+<td><video src="gallery/reels/arve-effects-showcase.mp4" poster="docs/readme/themes/futuristic.jpg" controls playsinline></video></td>
+<td><video src="gallery/reels/arve-howto.mp4" poster="docs/readme/walkthrough-talking-head.jpg" controls playsinline></video></td>
 </tr>
 <tr>
-<td>One raw take, edited by Claude</td>
-<td>20 effects from the library</td>
-<td>Faceless: a script, a free voice and a narrator</td>
+<td>One take, edited in ARVE</td>
+<td>Effects from the library, on the same take</td>
+<td>A how-to cut of the same take</td>
 </tr>
 </table>
 
@@ -86,16 +85,11 @@ Open ARVE and ask Arve, or open an agent in this folder. Drag a video into the c
 Claude sends a link to a storyboard before it makes a video. Press **Make my video** to approve, then mark any changes
 on the review page.
 
-In the video editor, you can still make edits.
-
-Click on any scene and tell AI what you want to change.
-
-Click “Screenshot” and AI can “see” your scene. No more copy pasting screenshots into your terminal/agent :)
-
-This all runs locally on your computer, consuming only tokens, using any AI agent. There are no expensive “credits”.
-
-And every scene edit runs in PARALLEL - this means you can give feedback on one scene, let Claude/Agent edit it, while
-you’re providing feedback on another scene. Just this saves HOURS.
+In the video editor, park the playhead on the second you want. The library is on the right: pick a look
+(modern, minimal, gta6, and the rest), then Effects, Scenes, Transitions, Fonts, Captions, Voiceover or
+Overlays. Press **Add** and that piece is written onto the storyboard at the playhead. Drag a card onto
+the video or the timeline to do the same. **Copy** is still there if you would rather paste the snippet
+into chat and let the AI place it.
 
 ![The review page: the video, a note box and a timeline of sections](docs/readme/editor.jpg)
 
@@ -182,7 +176,7 @@ Browse it all playing live on the dashboard.
 
 ```text
 .  (this repository, the ARVE app)
-├── NOTICE               Upstream credit (contentskills by Blotato) and the AGPL terms
+├── NOTICE               Copyright and the AGPL terms
 ├── AGENTS.md            Instructions for every coding agent. CLAUDE.md and GEMINI.md just import it.
 ├── arve/                The ARVE product: desktop app, branding, AI providers, Higgsfield, onboarding
 │   ├── desktop/           Electron main process (window, updater, no terminal)
@@ -192,7 +186,7 @@ Browse it all playing live on the dashboard.
 │   ├── branding/          Swappable logo source and generated icons
 │   └── runtime/           Bundled ffmpeg/ffprobe path, uv download, first-run setup
 ├── skills/              The agent skills, one folder each with a SKILL.md (also linked as .claude/skills)
-│   ├── setup/             "setup blotato/contentskills": checks tools, runs npm run setup, opens the dashboard
+│   ├── setup/             Checks tools, runs npm run setup, opens the dashboard
 │   ├── make-video/        The video playbook: faceless videos, talking-head edits, storyboards, re-makes
 │   ├── quality-check/     Checks a finished video and keeps fixing it until it passes
 │   ├── generate/          Optional paid AI footage through kie.ai
@@ -241,9 +235,6 @@ Created on your computer, never committed:
 
 ARVE is maintained by [AdvertiseRobot](https://advertiserobot.com) (Royal Dean, [Transformaiton](https://transformaiton.com))
 and is free for AdvertiseRobot.com members. The source is public.
-
-The video engine, themes, skills and pipeline are **contentskills by Blotato**:
-https://github.com/blotato/contentskills
 
 The code is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`); see [LICENSE](LICENSE)
 and [NOTICE](NOTICE). Fonts, models, Electron and the bundled FFmpeg binaries keep their own licences

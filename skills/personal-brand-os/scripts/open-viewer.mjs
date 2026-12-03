@@ -4,7 +4,7 @@
  * Serves ONE live local web app on http://localhost:4610 with 3 tabs:
  *   1. Weekly Board    (#week)      — Dated weeks (Nov 30 – Dec 6, 2026), active default styles, 7-day posts, carousel slider & MP4 player
  *   2. Carousel Styles (#carousels) — Saved styles in style/carousels/ + 3 starters, each with slide slider & instructions.md
- *   3. Video Styles    (#videos)    — Live Active Default spotlight card + custom styles + Sabrina's 13 themes + 1-click Video Editor (?theme=...)
+ *   3. Video Styles    (#videos)    — Live Active Default spotlight card + custom styles + the built-in themes + 1-click Video Editor (?theme=...)
  *
  * ZERO .html files are created inside the user's brand folder. Zero npm dependencies.
  *
@@ -60,7 +60,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.4, medianShot: 2.0, textOnScreen: 0.5 },
     instructions: [
       "# Editorial — Video Style Instructions",
-      "- Base Theme: Built-in `editorial` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `editorial` theme in ARVE.",
       "- Look & Feel: Daylight magazine aesthetic, refined serif title cards, clean hairline dividers.",
       "- Pacing: Calm, confident ~2.0s median shot cadence — trim dead air without frantic jump cuts.",
       "- Captions: Crisp 3-word boxed lower-thirds with subtle accent highlight on emphasis words.",
@@ -78,7 +78,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.35, medianShot: 2.4, textOnScreen: 0.4 },
     instructions: [
       "# Minimal — Video Style Instructions",
-      "- Base Theme: Built-in `minimal` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `minimal` theme in ARVE.",
       "- Look & Feel: Quiet near-black negative space, one focal object or thought per beat, zero visual noise.",
       "- Pacing: Deliberate ~2.4s median shot rhythm so the message lands with authority.",
       "- Captions: Clean white lower-third lines (3 words max), ultra-subtle opacity box, no flashy effects.",
@@ -96,7 +96,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.55, medianShot: 1.7, textOnScreen: 0.6 },
     instructions: [
       "# Modern — Video Style Instructions",
-      "- Base Theme: Built-in `modern` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `modern` theme in ARVE.",
       "- Look & Feel: Charcoal studio base, bold kinetic hook opener, crisp motion callouts.",
       "- Pacing: Punchy ~1.7s average shot pace with snappy dead-air removal for high retention.",
       "- Captions: High-contrast 3-word bold Montserrat captions with bright cyan emphasis pops.",
@@ -114,7 +114,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.45, medianShot: 1.9, textOnScreen: 0.55 },
     instructions: [
       "# Glass — Video Style Instructions",
-      "- Base Theme: Built-in `glass` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `glass` theme in ARVE.",
       "- Look & Feel: Frosted translucent glassmorphic cards, soft rounded UI badges, subtle glow borders.",
       "- Pacing: Smooth ~1.9s rhythm with ease-out card transitions whenever citing stats or steps.",
       "- Captions: Clean semi-translucent frosted caption pill with luminous blue word highlights.",
@@ -132,7 +132,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.5, medianShot: 1.8, textOnScreen: 0.6 },
     instructions: [
       "# Futuristic — Video Style Instructions",
-      "- Base Theme: Built-in `futuristic` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `futuristic` theme in ARVE.",
       "- Look & Feel: Sci-fi HUD framing, cyan corner brackets, animated telemetry/stat readouts.",
       "- Pacing: Crisp ~1.8s technical cut cadence paired with subtle synth/UI transition SFX.",
       "- Captions: Uppercase geometric captions with glowing cyan highlight accents.",
@@ -150,7 +150,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.6, medianShot: 1.5, textOnScreen: 0.65 },
     instructions: [
       "# Comic — Video Style Instructions",
-      "- Base Theme: Built-in `comic` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `comic` theme in ARVE.",
       "- Look & Feel: High-energy print comic frames, halftone texture, thick black ink outlines.",
       "- Pacing: Fast ~1.5s punchy cuts with pop-in speech/callout panels and comic SFX hits.",
       "- Captions: Big 2-word bold uppercase captions inside high-contrast yellow/ink boxes.",
@@ -168,7 +168,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.55, medianShot: 1.6, textOnScreen: 0.6 },
     instructions: [
       "# GTA 6 — Video Style Instructions",
-      "- Base Theme: Built-in `gta6` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `gta6` theme in ARVE.",
       "- Look & Feel: Warm Miami sunset grade, angled inked title slats, dramatic contrast.",
       "- Pacing: Energetic ~1.6s storytelling cadence with bold intro title card and quick transitions.",
       "- Captions: Bold uppercase captions with sunset-coral word highlights.",
@@ -186,7 +186,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.35, medianShot: 2.3, textOnScreen: 0.35 },
     instructions: [
       "# Fashion — Video Style Instructions",
-      "- Base Theme: Built-in `fashion` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `fashion` theme in ARVE.",
       "- Look & Feel: Aesthetic-first framing where raw video carries the mood with near-zero overlays.",
       "- Pacing: Unhurried ~2.3s editorial cuts — never over-edited or cluttered.",
       "- Captions: One crisp white word at a time with generous letter-spacing and no heavy background box.",
@@ -204,7 +204,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.4, medianShot: 2.1, textOnScreen: 0.45 },
     instructions: [
       "# Lifestyle — Video Style Instructions",
-      "- Base Theme: Built-in `lifestyle` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `lifestyle` theme in ARVE.",
       "- Look & Feel: Warm natural sunlit color grade, authentic everyday UGC camera feel.",
       "- Pacing: Conversational ~2.1s cadence that feels like talking to a friend, not a TV ad.",
       "- Captions: Warm cream 3-word captions on soft dark-espresso backdrop with terracotta highlights.",
@@ -222,7 +222,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.45, medianShot: 1.9, textOnScreen: 0.5 },
     instructions: [
       "# Lines of Light — Video Style Instructions",
-      "- Base Theme: Built-in `lines-of-light` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `lines-of-light` theme in ARVE.",
       "- Look & Feel: Moody cinematic dark grade with glowing light-streak dividers and soft prism leaks.",
       "- Pacing: Dramatic ~1.9s cadence with rhythmic emphasis beats on key plot turns.",
       "- Captions: Crisp white text with soft violet glow accents on focal words.",
@@ -240,7 +240,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.35, medianShot: 2.5, textOnScreen: 0.5 },
     instructions: [
       "# Historical — Video Style Instructions",
-      "- Base Theme: Built-in `historical` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `historical` theme in ARVE.",
       "- Look & Feel: Warm archival parchment tones, subtle film grain, documentary chapter cards.",
       "- Pacing: Measured ~2.5s essay rhythm with slow Ken Burns zooms on supporting visuals.",
       "- Captions: Classic serif captions (3–4 words) on deep sepia/charcoal bar.",
@@ -258,7 +258,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.5, medianShot: 1.7, textOnScreen: 0.55 },
     instructions: [
       "# Horror — Video Style Instructions",
-      "- Base Theme: Built-in `horror` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `horror` theme in ARVE.",
       "- Look & Feel: Cold high-contrast shadows, suspenseful framing, stark crimson warning accents.",
       "- Pacing: Tight ~1.7s thriller cuts with deliberate half-second beats before major reveals.",
       "- Captions: Stark 2-word uppercase white captions with crimson red emphasis words.",
@@ -276,7 +276,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.55, medianShot: 1.6, textOnScreen: 0.6 },
     instructions: [
       "# Grunge — Video Style Instructions",
-      "- Base Theme: Built-in `grunge` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `grunge` theme in ARVE.",
       "- Look & Feel: Tactile paper grain, raw distressed overlays, rugged unpolished creator energy.",
       "- Pacing: Snappy ~1.6s handheld cadence with gritty transition texture.",
       "- Captions: Heavy uppercase distressed-feel captions with burnt-orange highlight pops.",
@@ -294,7 +294,7 @@ const SABRINA_VIDEO_THEMES = [
     pace: { cutsPerSecond: 0.45, medianShot: 2.0, textOnScreen: 0.55 },
     instructions: [
       "# Psychedelic — Video Style Instructions",
-      "- Base Theme: Built-in `psychedelic` theme in blotato/contentskills.",
+      "- Base Theme: Built-in `psychedelic` theme in ARVE.",
       "- Look & Feel: UV blacklight poster aesthetic with deep navy canvas, neon cyan rimmed Poppins lettering, and magenta glow.",
       "- Pacing: Smooth ~2.0s subtle floating motion with highlighter-yellow emphasis words.",
       "- Captions: Crisp white/cyan Poppins Bold captions against deep navy contrast.",
@@ -403,7 +403,7 @@ function serveStudioPage(res) {
 }
 
 /**
- * The ContentSkills installation whose dashboard Studio may start: the one this script is part of, or
+ * The ARVE installation whose dashboard Studio may start: the one this script is part of, or
  * ~/contentskills. Never the brand workspace: its files are data, and starting its code would run whatever a
  * downloaded workspace contains.
  */
@@ -773,7 +773,7 @@ function scanStudioData(rootDir) {
   };
 
   // Scan Video Styles:
-  // - If a folder in style/videos/<slug>/ matches one of Sabrina's 13 theme IDs, merge it as a Brand Override on that theme (NO confusing duplicate card!)
+  // - If a folder in style/videos/<slug>/ matches one of a built-in theme id, merge it as a Brand Override on that theme (NO confusing duplicate card!)
   // - Otherwise list it cleanly under Your Custom Saved Video Styles (e.g., cloned from a reference reel)
   const cs = detectContentskills(rootDir);
   const themeOverrides = new Map();
@@ -832,7 +832,7 @@ function scanStudioData(rootDir) {
         discoveredThemes.push({
           id: tid,
           label: tj.title || humanizeSlug(tid),
-          vibe: (tj.summary || `Built-in ${tid} theme in ContentSkills.`).slice(0, 160),
+          vibe: (tj.summary || `Built-in ${tid} theme in ARVE.`).slice(0, 160),
           bestWith: "Editorial Paper / Dark Neon",
           colors: {
             paper: lk.surface || "#120c2e",
@@ -843,7 +843,7 @@ function scanStudioData(rootDir) {
           fonts: { display: lk.head || "Inter", text: lk.body || "Inter" },
           captions: { font: lk.head || "Inter", weight: 700, size: 6.2, case: "none", color: lk.ink || "#FFFFFF", words: 3, bg: lk.surface || "#120c2e" },
           pace: { cutsPerSecond: 0.45, medianShot: 2.0, textOnScreen: 0.5 },
-          instructions: `# ${tj.title || humanizeSlug(tid)} — Video Style Instructions\n- Base Theme: Built-in \`${tid}\` theme in blotato/contentskills.\n- Summary: ${tj.summary || "Built-in ContentSkills video theme."}`
+          instructions: `# ${tj.title || humanizeSlug(tid)} — Video Style Instructions\n- Base Theme: Built-in \`${tid}\` theme in ARVE.\n- Summary: ${tj.summary || "Built-in ARVE video theme."}`
         });
       }
     }
@@ -869,7 +869,7 @@ function scanStudioData(rootDir) {
     };
   });
 
-  // Resolve the ONE Active Default Video Style object cleanly (custom OR any of Sabrina's 13 themes!)
+  // Resolve the ONE Active Default Video Style object cleanly (custom OR any of the built-in themes!)
   const activeVideoStyle =
     customVideos.find((v) => v.id === active.video) ||
     sabrinaThemes.find((t) => t.id === active.video) ||
@@ -1091,7 +1091,7 @@ let embeddedDashboard = null;
 
 async function ensureContentskillsServer() {
   const dir = trustedContentskills();
-  if (!dir) return { ok: false, missing: true, error: "ContentSkills video dashboard is not installed yet." };
+  if (!dir) return { ok: false, missing: true, error: "The ARVE video dashboard is not installed yet." };
   const cs = { dir };
   const serveScript = path.join(cs.dir, "dashboard", "serve.mjs");
 
@@ -1108,7 +1108,7 @@ async function ensureContentskillsServer() {
     return { ok: true, port: savedPort };
   }
 
-  // 3. Preferred & 100% sandbox-proof: import ContentSkills' dashboard/serve.mjs in-process on the first free port (4600-4609)
+  // 3. Preferred path: import the dashboard server in-process on the first free port (4600-4609)
   try {
     const mod = await import(pathToFileURL(serveScript).href);
     if (typeof mod.start === "function") {

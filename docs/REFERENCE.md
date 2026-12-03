@@ -1,4 +1,4 @@
-# ContentSkills reference
+# ARVE reference
 
 The technical reference: storyboard formats, pipeline commands, walkthroughs and checks. Paths are relative to the
 repository root. The short introduction is in [README.md](../README.md).

@@ -52,7 +52,7 @@ async function media() {
     console.log(`… fetching ${missing.length} videos and sounds (git lfs pull)`);
     if (git('lfs', 'pull').status === 0 && !missing.some(m => placeholder(join(root, m.file)))) { settle(); console.log('✓ example and gallery videos'); return; }
   }
-  const origin = git('remote', 'get-url', 'origin').stdout.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1] ?? 'blotato/contentskills';
+  const origin = git('remote', 'get-url', 'origin').stdout.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1] ?? 'Transformaiton/arve';
   const commit = git('rev-parse', 'HEAD').stdout.trim();
   console.log(`… downloading ${missing.length} videos and sounds (about 450 MB the first time)`);
   let failed = 0;

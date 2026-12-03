@@ -39,9 +39,8 @@ function credits() {
     fullName: product.fullName,
     publisher: product.publisher,
     publisherUrl: product.publisherUrl,
-    upstream: product.upstream,
     license: 'AGPL-3.0-only',
-    notice: 'ARVE is a fork of contentskills by Blotato. The upstream project stays credited here and in NOTICE. The ARVE name and the robot mascot are the fork’s.',
+    notice: 'ARVE is free software under AGPL-3.0-only. Copyright 2026 AdvertiseRobot / Royal Dean. Other authors keep the copyright in the portions they wrote. See NOTICE.',
   };
 }
 

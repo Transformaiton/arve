@@ -7,11 +7,5 @@
   "tagline": "Free for AdvertiseRobot.com members.",
   "repository": "https://github.com/Transformaiton/arve",
   "github": {"owner": "Transformaiton", "repo": "arve"},
-  "upstream": {
-    "name": "contentskills",
-    "author": "Blotato",
-    "url": "https://github.com/blotato/contentskills",
-    "license": "AGPL-3.0-only"
-  },
   "logo": "arve/branding/logo-source.jpg"
 }

@@ -86,7 +86,7 @@ shot('chatgpt', 'or ChatGPT Work,', {emphasis: {chatgpt: 3}, transition: CUT,
 ]);
 shot('type', 'and type: setup blotato contentskills.', {emphasis: {type: 1, setup: 3}, transition: CUT,
   fx: () => [sfx('key_run', w('type', 'setup', {dt: -.1}), -16), sfx('click', w('type', 'contentskills', {dt: .3}), -15)]}, () => [
-  UI('terminal', {command: 'setup blotato contentskills', reply: 'Setting up Blotato content skills…', launchAt: 0, typeAt: w('type', 'type'), typeFor: 1.2, sendAt: w('type', 'contentskills', {dt: .3}), dropAt: 99, y: 440}),
+  UI('terminal', {command: 'set up ARVE', reply: 'Setting up ARVE…', launchAt: 0, typeAt: w('type', 'type'), typeFor: 1.2, sendAt: w('type', 'contentskills', {dt: .3}), dropAt: 99, y: 440}),
 ]);
 // ---- ivory middle (reference: the light section in the middle)
 shot('install', 'It installs everything for you.', {emphasis: {installs: 1, everything: 3}, tone: 'light', transition: PUNCH,

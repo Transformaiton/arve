@@ -1,8 +1,8 @@
 # ARVE guide
 
-This guide is the contentskills playbook, which ARVE uses as its engine. Install and the desktop app are in the [README](../README.md). Credits for the upstream project are in [NOTICE](../NOTICE).
+Install and the desktop app are in the [README](../README.md). Copyright is in [NOTICE](../NOTICE).
 
-# ContentSkills guide
+# Using ARVE
 
 Everything beyond the README: more prompts, how a video gets made, the library, your settings, Windows and Linux.
 
@@ -13,8 +13,10 @@ Every video takes four steps.
 1. **Ask.** Tell Claude what you want (examples below).
 2. **Approve the plan.** Claude sends a link to a **storyboard**: a phone-size preview, one panel per scene.
    👍 the scenes you like, press ✎ Change on the ones you don't and say why. When it looks right, press **Make my video**.
-3. **Fix.** Watch the video on its **review page**. Pause anywhere, type what's wrong (*"captions smaller"*), and press
-   **Make a new version**. To cut a bit out, pause there and press **✂ Cut start → here** or **✂ Cut here → end**.
+3. **Fix.** Watch the video on its **review page**. The library is on the right: park the playhead, pick a look and a tab
+   (effects, scenes, transitions, fonts, captions, voiceover, overlays) and press **Add**. Or pause, type what's wrong
+   (*"captions smaller"*), and press **Make a new version**. To cut a bit out, pause there and press **✂ Cut start → here**
+   or **✂ Cut here → end**.
 4. **Finish.** Press **Finish video ✓**. The video downloads.
 
 The folder has five parts:
@@ -83,7 +85,7 @@ Without a reference Claude uses the default theme.
 
 ## Writing and posting skills
 
-These skills (formerly in `blotato-skills`) are in `skills/`:
+These skills are in `skills/`:
 
 | Skill | Say something like |
 | --- | --- |
