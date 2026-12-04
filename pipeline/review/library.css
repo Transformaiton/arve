@@ -1,5 +1,5 @@
 /* Library rail on the review page. Sits in the right column of #app. */
-#library{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;padding:12px 12px 72px;border-left:1px solid var(--line);background:var(--navy);overflow:hidden}
+#library{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0;padding:12px 12px 72px;border-right:1px solid var(--line);background:var(--navy);overflow:hidden}
 #library .lib-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 #library .lib-scroll{display:flex;align-items:center;gap:4px;min-width:0}
 #library .lib-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}

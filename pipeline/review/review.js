@@ -124,8 +124,11 @@ async function review(name) {
     const flat = ['words', 'sounds', 'transitions'].includes(lane.id), ends = [];
     const placed = lane.items.map(item => { let r = flat ? 0 : ends.findIndex(end => end <= item.start + 1e-6); if (r < 0) r = ends.length; ends[r] = item.end; return {...item, r}; });
     const el = row(lane.id, lane.label, Math.max(1, ends.length) * 17 + 4);
-    for (const i of placed) el.append(h('div', {class: `item${i.point ? ' point' : ''}${lane.id === 'words' ? ' word' + (i.emph ? ' emph' : '') : ''}${lane.id === 'transitions' ? ' mid' : ''}${i.hidden ? ' ghost' : ''}`, title: tip(i),
-      style: `left:${pct(i.start)};width:${pct(i.end - i.start)};top:${3 + i.r * 17}px`, 'data-start': i.start, 'data-end': i.end}, i.point ? '' : i.label.replace(/^[a-z0-9]+\//, '')));
+    for (const i of placed) {
+      const kind = {graphics: 'overlays', effects: 'effects', transitions: 'transitions'}[lane.id];
+      el.append(h('div', {class: `item${i.point ? ' point' : ''}${lane.id === 'words' ? ' word' + (i.emph ? ' emph' : '') : ''}${lane.id === 'transitions' ? ' mid' : ''}${i.hidden ? ' ghost' : ''}`, title: tip(i),
+        style: `left:${pct(i.start)};width:${pct(i.end - i.start)};top:${3 + i.r * 17}px`, 'data-start': i.start, 'data-end': i.end, 'data-kind': kind && i.index != null ? kind : null, 'data-index': i.index != null ? i.index : null}, i.point ? '' : i.label.replace(/^[a-z0-9]+\//, '')));
+    }
   }
   const sel = h('div', {id: 'sel', hidden: true}), head = h('div', {id: 'head'});
   track.replaceChildren(...rows.map(r => r.el), sel, head);
@@ -546,6 +549,46 @@ async function review(name) {
     download();
   });
   $('reopen').addEventListener('click', async () => { try { await send('DELETE', api + 'final'); toast('Reopened'); } catch (error) { toast(error.message, true); } await refreshFinal().catch(() => {}); });
+
+  const reloadAt = at => { sessionStorage.setItem('arve-review-time', String(at)); location.reload(); };
+  track.addEventListener('click', event => {
+    const item = event.target.closest('.item[data-kind]');
+    const button = $('remove-layer');
+    if (!item || !button) return;
+    state.layer = {kind: item.dataset.kind, index: Number(item.dataset.index)};
+    button.hidden = false;
+  });
+  $('split')?.addEventListener('click', async () => {
+    try {
+      const out = await send('POST', api + 'library', {op: 'split', at: now()});
+      toast(out.summary || 'Split');
+      reloadAt(now());
+    } catch (error) { toast(error.message, true); }
+  });
+  $('remove-layer')?.addEventListener('click', async () => {
+    if (!state.layer) return;
+    try {
+      const out = await send('POST', api + 'library', {op: 'remove', ...state.layer});
+      toast(out.summary || 'Removed');
+      reloadAt(now());
+    } catch (error) { toast(error.message, true); }
+  });
+  $('render')?.addEventListener('click', async () => {
+    try {
+      await send('POST', api + 'approve', {}).catch(() => {});
+      await send('POST', api + 'make', {scale: 1});
+      toast('Rendering… the page will show it when the picture is ready');
+    } catch (error) { toast(error.message, true); }
+  });
+  $('export-open')?.addEventListener('click', async () => {
+    const preset = prompt('Format: 9:16 (TikTok, Reels, Shorts), 4:5, 1:1, or 16:9', '9:16');
+    if (!preset) return;
+    try {
+      const out = await send('POST', '/api/arve/export', {project: name, preset: preset.trim()});
+      toast(`Exported ${out.label}`);
+      const link = h('a', {href: out.url, download: ''}); document.body.append(link); link.click(); link.remove();
+    } catch (error) { toast(error.message, true); }
+  });
 
   drawSelection(); await refresh(); restoreDraft(); setZoom(1); refreshApply().catch(() => {}); refreshFinal().catch(() => {});
   setInterval(() => { if (!document.hidden) { refresh().catch(() => {}); refreshApply().catch(() => {}); refreshFinal().catch(() => {}); } }, 4000);

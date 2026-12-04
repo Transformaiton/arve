@@ -38,7 +38,7 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 #list a.project.novideo{opacity:.6}
 
 /* ---------- layout ---------- */
-#app{display:grid;grid-template-columns:var(--stage) minmax(220px,1fr) minmax(280px,340px);min-height:0}
+#app{display:grid;grid-template-columns:minmax(280px,340px) var(--stage) minmax(220px,1fr);min-height:0}
 #stage{display:flex;flex-direction:column;background:#08061a;border-right:1px solid var(--line);min-height:0}
 #screen{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
 #video{width:100%;height:100%;object-fit:contain;background:#08061a;display:block;cursor:pointer}

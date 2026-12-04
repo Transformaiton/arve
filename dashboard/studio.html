@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your videos · ARVE</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body class="studio">
+<header class="bar">
+  <a class="brand" href="/dashboard/studio.html"><span>AdvertiseRobot</span>ARVE</a>
+  <a href="/dashboard/">Effect library</a>
+  <a href="/dashboard/videos.html">Projects</a>
+</header>
+<main>
+  <section class="drop" id="drop">
+    <h1>Your videos</h1>
+    <p>These are the videos in your Videos folder. Drop one on the timeline, or press Edit it for me and pick a style. The AI does the edit. You fine-tune after.</p>
+    <div class="actions">
+      <button type="button" id="import" class="primary">Import a video</button>
+      <button type="button" id="add-folder">Add a folder</button>
+    </div>
+    <p class="folders" id="folders"></p>
+    <div class="timeline" id="timeline">Drop a video here to open it on the timeline</div>
+  </section>
+  <section>
+    <div class="row">
+      <label>Style <select id="style"></select></label>
+      <label>Look <select id="theme"></select></label>
+    </div>
+    <div class="grid" id="videos"></div>
+  </section>
+  <section class="learn">
+    <h2>Learn a style</h2>
+    <p>Paste an Instagram, TikTok, or YouTube link, or a video you already have. ARVE watches it and saves a style you can reuse. Instagram usually needs you to be logged in in the browser you pick.</p>
+    <form id="learn-form">
+      <input id="learn-url" type="url" placeholder="https://www.instagram.com/reel/…" required>
+      <input id="learn-name" type="text" placeholder="Name this style" maxlength="40">
+      <select id="learn-browser" aria-label="Browser login">
+        <option value="">No browser login</option>
+        <option value="chrome">Chrome</option>
+        <option value="edge">Edge</option>
+        <option value="firefox">Firefox</option>
+        <option value="safari">Safari</option>
+        <option value="brave">Brave</option>
+      </select>
+      <button class="primary" type="submit">Learn this style</button>
+    </form>
+    <p id="job" class="job"></p>
+  </section>
+</main>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

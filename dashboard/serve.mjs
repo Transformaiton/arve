@@ -464,7 +464,7 @@ function handle(req, res) {
   let path;
   try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   if (path.startsWith('/api/')) return api(req, res, path);
-  if (path === '/') { res.writeHead(302, {location: '/dashboard/'}).end(); return; }
+  if (path === '/') { res.writeHead(302, {location: '/dashboard/studio.html'}).end(); return; }
   if (path === '/favicon.ico') {      // ARVE: the mascot, generated from arve/branding/logo-source.jpg
     try {
       const icon = join(root, 'arve', 'branding', 'icon.ico'), stat = statSync(icon);

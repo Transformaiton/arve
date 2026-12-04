@@ -103,7 +103,7 @@ export function mountLibrary({project, theme, time, video, track, timeAt}) {
       themeRow,
       h('button', {type: 'button', class: 'arrow', 'aria-label': 'Next looks', onclick: () => themeRow.scrollBy({left: 180, behavior: 'smooth'})}, '›'),
     ),
-    h('div', {class: 'lib-use'}, useLook),
+    h('div', {class: 'lib-use'}, useLook, h('button', {type: 'button', class: 'primary', id: 'lib-auto', onclick: editForMe}, 'Edit it for me')),
     h('div', {class: 'lib-scroll'},
       h('button', {type: 'button', class: 'arrow', 'aria-label': 'Previous tabs', onclick: () => tabRow.scrollBy({left: -160, behavior: 'smooth'})}, '‹'),
       tabRow,
@@ -264,6 +264,35 @@ export function mountLibrary({project, theme, time, video, track, timeAt}) {
       location.reload();
     } catch (error) {
       state.adding = false;
+      status.textContent = error.message;
+    }
+  }
+
+  async function editForMe() {
+    const button = document.getElementById('lib-auto');
+    if (button) button.disabled = true;
+    status.textContent = 'Starting the edit…';
+    const sel = window.__review?.state?.sel;
+    try {
+      const response = await fetch('/api/arve/edit', {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify({project, theme: state.theme, ...(sel ? {start: sel.start, end: sel.end} : {})}),
+      });
+      const out = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(out.error || 'Could not start.');
+      const timer = setInterval(async () => {
+        const job = await (await fetch('/api/arve/jobs?id=edit')).json();
+        status.textContent = (job.log || []).slice(-2).join(' · ') || 'Editing…';
+        if (!job.running) {
+          clearInterval(timer);
+          if (button) button.disabled = false;
+          status.textContent = job.code === 0 ? 'Edit finished. Reload to watch it.' : ((job.log || []).at(-1) || 'The edit stopped.');
+          if (job.code === 0) location.reload();
+        }
+      }, 2000);
+    } catch (error) {
+      if (button) button.disabled = false;
       status.textContent = error.message;
     }
   }

@@ -59,6 +59,41 @@ function push(list, entry) {
   return entry;
 }
 
+export function splitFootage(storyboard, at) {
+  const duration = Number(storyboard?.footage?.duration);
+  if (!(duration > 0)) throw Error('This project has no video length yet.');
+  const cut = Number(at);
+  if (!(cut > 0.4 && cut < duration - 0.4)) throw Error('Move the playhead into the clip, at least half a second from either end.');
+  const points = [0, duration];
+  for (const section of storyboard.sections ?? []) if (section.start > 0.3 && section.start < duration - 0.05) points.push(section.start);
+  points.push(cut);
+  const sorted = [...new Set(points.map(n => Math.round(n * 1000) / 1000))].sort((a, b) => a - b);
+  const kept = [sorted[0]];
+  for (const t of sorted.slice(1, -1)) if (t - kept.at(-1) >= 0.4 && duration - t >= 0.4) kept.push(t);
+  kept.push(duration);
+  if (!kept.some(t => Math.abs(t - cut) < 0.05)) throw Error('That spot is too close to a cut that is already there.');
+  storyboard.sections = kept.slice(0, -1).map((start, index) => ({
+    id: `part-${index + 1}`,
+    title: `Part ${index + 1}`,
+    start,
+    end: kept[index + 1],
+    job: '',
+  }));
+  return {applied: true, summary: `Split at ${cut.toFixed(2)}s. This video now has ${storyboard.sections.length} parts.`, at: cut};
+}
+
+const REMOVABLE = new Set(['overlays', 'effects', 'transitions', 'captionTrack']);
+
+export function removeLayer(storyboard, kind, index) {
+  if (!REMOVABLE.has(kind)) throw Error('That layer cannot be removed from here.');
+  const list = storyboard[kind];
+  const at = Number(index);
+  if (!Array.isArray(list) || !list[at]) throw Error('That layer is not on the timeline.');
+  const [removed] = list.splice(at, 1);
+  const label = removed.piece || removed.name || removed.style || 'layer';
+  return {applied: true, summary: `Removed ${label}. Render to update the picture.`};
+}
+
 /**
  * Mutate `storyboard` in place.
  * `body` is `{op: 'theme', theme}` or `{op: 'add', theme, category, id, at}`.
@@ -66,6 +101,8 @@ function push(list, entry) {
  */
 export function applyLibraryAction(storyboard, body = {}) {
   if (!storyboard || typeof storyboard !== 'object') throw Error('This project has no storyboard.');
+  if (body.op === 'split') return splitFootage(storyboard, body.at);
+  if (body.op === 'remove') return removeLayer(storyboard, body.kind, body.index);
   if (body.op === 'theme') {
     const theme = body.theme;
     if (!THEME_RE.test(theme || '') || !existsSync(join(root, 'library', themePath(theme), 'theme.json'))) throw Error('That look is not in the library.');

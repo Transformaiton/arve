@@ -22,7 +22,7 @@
     "dist": "electron-builder --win nsis",
     "dist:dir": "electron-builder --dir",
     "icons": "python3 arve/scripts/build-icons.py",
-    "arve:test": "node --test arve/providers/provider.test.mjs arve/engines/higgsfield.test.mjs arve/server/brand-html.test.mjs pipeline/library-add.test.mjs",
+    "arve:test": "node --test arve/providers/provider.test.mjs arve/engines/higgsfield.test.mjs arve/server/brand-html.test.mjs arve/media/videos.test.mjs pipeline/library-add.test.mjs",
     "setup": "node pipeline/setup.mjs",
     "dashboard": "node dashboard/serve.mjs",
     "studio": "node skills/personal-brand-os/scripts/open-viewer.mjs --root .",

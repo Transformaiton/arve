@@ -57,6 +57,21 @@ test('unknown pieces and a playhead past the end are refused', () => {
   assert.equal(storyboard.overlays, undefined);
 });
 
+test('a split becomes numbered parts that cover the whole clip', () => {
+  const storyboard = footage();
+  const split = applyLibraryAction(storyboard, {op: 'split', at: 8});
+  assert.equal(split.applied, true);
+  assert.equal(storyboard.sections.length, 2);
+  assert.equal(storyboard.sections[0].end, 8);
+  assert.equal(storyboard.sections[1].start, 8);
+  assert.equal(storyboard.sections[1].end, 20);
+  applyLibraryAction(storyboard, {op: 'add', theme: 'modern', category: 'moments', id: 'gta6_poster', at: 1});
+  const removed = applyLibraryAction(storyboard, {op: 'remove', kind: 'effects', index: 0});
+  assert.equal(removed.applied, true);
+  assert.equal(storyboard.effects.length, 0);
+  assert.throws(() => applyLibraryAction(storyboard, {op: 'split', at: 0.1}), /playhead/);
+});
+
 test('a shot project receives the effect on the scene under the playhead', () => {
   const storyboard = {
     title: 'Shots',
