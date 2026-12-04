@@ -1,8 +1,7 @@
 # ARVE product layer
 
-Everything added on top of contentskills lives here, so an upstream merge does not have to
-pick through the engine. How to sync is [docs/UPSTREAM.md](../docs/UPSTREAM.md). The full
-plan is [docs/MASTER_PLAN.md](../docs/MASTER_PLAN.md).
+The desktop shell, branding, AI connections and packaging live here. The plan is
+[docs/MASTER_PLAN.md](../docs/MASTER_PLAN.md).
 
 | Folder | Role |
 | --- | --- |

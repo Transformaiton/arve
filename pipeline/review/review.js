@@ -7,6 +7,7 @@
 import {buildTimeline, buildFootageTimeline} from '/pipeline/timeline.js';
 import {sectionsOf, lanesOf, within, touching, referenceOf, sectionAt, secs} from '/pipeline/sections.js';
 import {aiCanEdit, aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
+import {mountLibrary} from './library.js';
 
 await loadAiName();
 const remakeButton = document.getElementById('remake');
@@ -85,6 +86,12 @@ async function review(name) {
   const hasVideo = () => Boolean(video.getAttribute('src'));
   const now = () => hasVideo() ? Math.min(D, video.currentTime) : state.time;
   function seek(t) { t = Math.max(0, Math.min(D - .5 / fps, t)); state.time = t; if (hasVideo()) video.currentTime = t; }
+  const remembered = Number(sessionStorage.getItem('arve-review-time'));
+  if (Number.isFinite(remembered) && remembered > 0) {
+    sessionStorage.removeItem('arve-review-time');
+    const go = () => seek(remembered);
+    if (video.readyState >= 1) go(); else video.addEventListener('loadedmetadata', go, {once: true});
+  }
   const step = n => { video.pause(); seek((Math.floor(now() * fps + 1e-3) + n + .5) / fps); };        // the middle of the frame, so the picture is that frame for certain
   const toggle = () => { if (!hasVideo()) return; if (video.paused) { if (state.sel && state.loop && (now() < state.sel.start - .05 || now() >= state.sel.end - 1 / fps)) seek(state.sel.start); else if (now() >= D - 1.5 / fps) seek(0); video.play().catch(() => {}); } else video.pause(); };
   $('play').addEventListener('click', toggle); video.addEventListener('click', toggle);
@@ -117,8 +124,11 @@ async function review(name) {
     const flat = ['words', 'sounds', 'transitions'].includes(lane.id), ends = [];
     const placed = lane.items.map(item => { let r = flat ? 0 : ends.findIndex(end => end <= item.start + 1e-6); if (r < 0) r = ends.length; ends[r] = item.end; return {...item, r}; });
     const el = row(lane.id, lane.label, Math.max(1, ends.length) * 17 + 4);
-    for (const i of placed) el.append(h('div', {class: `item${i.point ? ' point' : ''}${lane.id === 'words' ? ' word' + (i.emph ? ' emph' : '') : ''}${lane.id === 'transitions' ? ' mid' : ''}${i.hidden ? ' ghost' : ''}`, title: tip(i),
-      style: `left:${pct(i.start)};width:${pct(i.end - i.start)};top:${3 + i.r * 17}px`, 'data-start': i.start, 'data-end': i.end}, i.point ? '' : i.label.replace(/^[a-z0-9]+\//, '')));
+    for (const i of placed) {
+      const kind = {graphics: 'overlays', effects: 'effects', transitions: 'transitions'}[lane.id];
+      el.append(h('div', {class: `item${i.point ? ' point' : ''}${lane.id === 'words' ? ' word' + (i.emph ? ' emph' : '') : ''}${lane.id === 'transitions' ? ' mid' : ''}${i.hidden ? ' ghost' : ''}`, title: tip(i),
+        style: `left:${pct(i.start)};width:${pct(i.end - i.start)};top:${3 + i.r * 17}px`, 'data-start': i.start, 'data-end': i.end, 'data-kind': kind && i.index != null ? kind : null, 'data-index': i.index != null ? i.index : null}, i.point ? '' : i.label.replace(/^[a-z0-9]+\//, '')));
+    }
   }
   const sel = h('div', {id: 'sel', hidden: true}), head = h('div', {id: 'head'});
   track.replaceChildren(...rows.map(r => r.el), sel, head);
@@ -540,8 +550,50 @@ async function review(name) {
   });
   $('reopen').addEventListener('click', async () => { try { await send('DELETE', api + 'final'); toast('Reopened'); } catch (error) { toast(error.message, true); } await refreshFinal().catch(() => {}); });
 
+  const reloadAt = at => { sessionStorage.setItem('arve-review-time', String(at)); location.reload(); };
+  track.addEventListener('click', event => {
+    const item = event.target.closest('.item[data-kind]');
+    const button = $('remove-layer');
+    if (!item || !button) return;
+    state.layer = {kind: item.dataset.kind, index: Number(item.dataset.index)};
+    button.hidden = false;
+  });
+  $('split')?.addEventListener('click', async () => {
+    try {
+      const out = await send('POST', api + 'library', {op: 'split', at: now()});
+      toast(out.summary || 'Split');
+      reloadAt(now());
+    } catch (error) { toast(error.message, true); }
+  });
+  $('remove-layer')?.addEventListener('click', async () => {
+    if (!state.layer) return;
+    try {
+      const out = await send('POST', api + 'library', {op: 'remove', ...state.layer});
+      toast(out.summary || 'Removed');
+      reloadAt(now());
+    } catch (error) { toast(error.message, true); }
+  });
+  $('render')?.addEventListener('click', async () => {
+    try {
+      await send('POST', api + 'approve', {}).catch(() => {});
+      await send('POST', api + 'make', {scale: 1});
+      toast('Rendering… the page will show it when the picture is ready');
+    } catch (error) { toast(error.message, true); }
+  });
+  $('export-open')?.addEventListener('click', async () => {
+    const preset = prompt('Format: 9:16 (TikTok, Reels, Shorts), 4:5, 1:1, or 16:9', '9:16');
+    if (!preset) return;
+    try {
+      const out = await send('POST', '/api/arve/export', {project: name, preset: preset.trim()});
+      toast(`Exported ${out.label}`);
+      const link = h('a', {href: out.url, download: ''}); document.body.append(link); link.click(); link.remove();
+    } catch (error) { toast(error.message, true); }
+  });
+
   drawSelection(); await refresh(); restoreDraft(); setZoom(1); refreshApply().catch(() => {}); refreshFinal().catch(() => {});
   setInterval(() => { if (!document.hidden) { refresh().catch(() => {}); refreshApply().catch(() => {}); refreshFinal().catch(() => {}); } }, 4000);
-  window.__review = {state, sections, select, seek};      // for checks from a console or a headless browser
+  try { mountLibrary({project: name, theme: storyboard.theme || 'modern', time: now, video, track, timeAt}); }
+  catch (error) { console.error(error); }
+  window.__review = {state, sections, select, seek, timeAt};      // for checks from a console or a headless browser
   window.__ready = true;
 }

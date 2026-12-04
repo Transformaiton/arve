@@ -9,6 +9,7 @@ import {commandExists} from '../providers/cli.mjs';
 import {allProviders, completeWith, describeProvider, findProvider, probeProvider} from '../providers/index.mjs';
 import {publicSettings, readSettings, writeSettings} from '../providers/store.mjs';
 import {setupState, startSetup} from './setup-job.mjs';
+import {handleMediaApi} from './media-routes.mjs';
 
 const product = JSON.parse(readFileSync(join(root, 'arve', 'product.json'), 'utf8'));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -39,9 +40,8 @@ function credits() {
     fullName: product.fullName,
     publisher: product.publisher,
     publisherUrl: product.publisherUrl,
-    upstream: product.upstream,
     license: 'AGPL-3.0-only',
-    notice: 'ARVE is a fork of contentskills by Blotato. The upstream project stays credited here and in NOTICE. The ARVE name and the robot mascot are the fork’s.',
+    notice: 'ARVE is free software under AGPL-3.0-only. Copyright 2026 AdvertiseRobot / Royal Dean. Other authors keep the copyright in the portions they wrote. See NOTICE.',
   };
 }
 
@@ -140,6 +140,7 @@ export async function handleArveApi(req, res, path) {
         docs: 'https://docs.higgsfield.ai/docs/models/seedance-2-5/text-to-video',
       });
     }
+    if (await handleMediaApi(req, res, path, send, readJson)) return;
     return send(res, 404, {error: 'Not found'});
   } catch (error) {
     if (!res.headersSent) send(res, 400, {error: error.message || String(error)});

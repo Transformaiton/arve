@@ -32,6 +32,8 @@ export function readSettings() {
     keys: {...DEFAULTS.keys, ...(parsed.keys ?? {})},
     models: {...DEFAULT_MODELS, ...(parsed.models ?? {})},
     higgsfield: {...DEFAULTS.higgsfield, ...(parsed.higgsfield ?? {})},
+    videoFolders: Array.isArray(parsed.videoFolders) ? parsed.videoFolders.filter(item => typeof item === 'string' && item.trim()).slice(0, 12) : [],
+    styleCookies: typeof parsed.styleCookies === 'string' ? parsed.styleCookies : '',
   };
 }
 
@@ -44,6 +46,8 @@ export function writeSettings(next) {
     keys: next.keys ?? {},
     models: {...DEFAULT_MODELS, ...(next.models ?? {})},
     higgsfield: {...DEFAULTS.higgsfield, ...(next.higgsfield ?? {})},
+    videoFolders: Array.isArray(next.videoFolders) ? next.videoFolders.map(item => String(item).trim()).filter(Boolean).slice(0, 12) : [],
+    styleCookies: typeof next.styleCookies === 'string' ? next.styleCookies : '',
   };
   writeFileSync(file, JSON.stringify(safe, null, 2) + '\n', {mode: 0o600});
   try { chmodSync(file, 0o600); } catch { /* the mode flag is enough on Windows */ }
@@ -70,5 +74,7 @@ export function publicSettings(settings = readSettings()) {
       keyIdLast4: last4(field.keyId),
       model: field.model,
     },
+    videoFolders: settings.videoFolders ?? [],
+    styleCookies: settings.styleCookies || '',
   };
 }

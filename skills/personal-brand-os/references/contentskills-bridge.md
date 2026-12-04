@@ -1,10 +1,10 @@
-# Video Editing, Styles & Animation Bridge (ContentSkills)
+# Video Editing, Styles & Animation Bridge (ARVE)
 
 Use this reference whenever the user triggers **Mode 4** — browsing `Open my video styles`, dragging a raw clip into chat (or dropping it into `raw-videos/`), asking to generate a video from a script in `post.md`, cloning a reference reel from `references/`, or saving a finished video into a weekly post folder.
 
 ---
 
-## 1. Locate ContentSkills Video Pipeline
+## 1. Locate ARVE Video Pipeline
 
 Check these locations quietly (never print messy shell errors to the user):
 1. Current workspace: `./skills/make-video/SKILL.md` (and `./.tools/`)
@@ -16,7 +16,7 @@ Check these locations quietly (never print messy shell errors to the user):
 
 ---
 
-## 2. ContentSkills' Built-In Video Themes (All Listed in the Studio's `Video Styles` Tab)
+## 2. ARVE' Built-In Video Themes (All Listed in the Studio's `Video Styles` Tab)
 
 | Theme | Look & Vibe | Best Carousel Pairing |
 | :--- | :--- | :--- |
@@ -37,7 +37,7 @@ Check these locations quietly (never print messy shell errors to the user):
 
 ---
 
-## 3. Path A — ContentSkills Video Engine Is Ready
+## 3. Path A — ARVE Video Engine Is Ready
 
 ### Step A1: Sync THIS Brand's Identity & Active Video Style Safely
 Before opening or writing any video storyboard:
@@ -47,7 +47,7 @@ Before opening or writing any video storyboard:
 *(Clicking **Set as Default** in the Brand Studio's **Video Styles** tab performs this safe merge automatically.)*
 
 ### Step A2: Visual Video Editor & Effects Gallery
-- Users can jump straight into the ContentSkills video dashboard (`npm run link` / usually `http://localhost:4600/dashboard/`) anytime from the **Video Styles** tab in Brand Studio (`http://localhost:4610/#videos`).
+- Users can jump straight into the ARVE video dashboard (`npm run link` / usually `http://localhost:4600/dashboard/`) anytime from the **Video Styles** tab in Brand Studio (`http://localhost:4610/#videos`).
 - When they pick or save a style, record it in `style/active.json` (`"video": "<slug>"`) and save any custom rules in `style/videos/<slug>/` (`style.json` + `instructions.md`).
 
 ### Step A3: Pick the Exact Video Workflow (`skills/make-video/SKILL.md`)
@@ -55,10 +55,10 @@ Read `skills/make-video/SKILL.md` and run the matching path:
 
 1. **Talking-Head Clip Edit (dragged into chat or in `raw-videos/<clip>.mp4`):**
    - If the user dragged or attached a video file directly into chat, silently copy it into `raw-videos/` first so the workspace stays organized without asking them to move files manually.
-   - Use ContentSkills' **Footage edit** workflow (`npm run cut` → `npm run footage` → `plan.json` → `storyboard.json`): cut dead air, transcribe locally, apply the active video style + synced `style/profile.json` captions/colors, add relevant motion graphics/3D/charts/SFX.
+   - Use ARVE' **Footage edit** workflow (`npm run cut` → `npm run footage` → `plan.json` → `storyboard.json`): cut dead air, transcribe locally, apply the active video style + synced `style/profile.json` captions/colors, add relevant motion graphics/3D/charts/SFX.
 2. **Script-to-Video / Faceless Short (`Make Tuesday's video`):**
    - Pull the spoken script from `weeks/YYYY-MM-DD/<day-folder>/post.md`.
-   - Use ContentSkills' **Shot storyboard** workflow (`"shots": [...]`) with local free voiceover + active video theme + synced brand colors.
+   - Use ARVE' **Shot storyboard** workflow (`"shots": [...]`) with local free voiceover + active video theme + synced brand colors.
 3. **Reference Reel Cloning (`references/<ref>.mp4` or URL):**
    - Run `npm run style -- from <ref-video>`, save the extracted `style.json` + plain-English `instructions.md` into `style/videos/<slug>/`, and set `"video": "<slug>"` in `style/active.json` so it appears inside the **Video Styles** tab.
 
@@ -78,13 +78,13 @@ Read `skills/make-video/SKILL.md` and run the matching path:
 
 ---
 
-## 4. Path B — ContentSkills Not Set Up Yet (External Plugin Folder Only)
+## 4. Path B — ARVE Not Set Up Yet (External Plugin Folder Only)
 
 Never crash or hide the one-time setup time. Tell the user clearly:
 
-> **Ready to edit your video with ContentSkills' 13 themes & 100+ graphic effects?**
-> Local video editing uses Blotato's free open-source video studio (**`blotato/contentskills`**) — it runs locally on your computer with zero rendering credits.
+> **Ready to edit your video with ARVE's themes and effects?**
+> Local video editing uses ARVE (https://github.com/Transformaiton/arve). It runs on your computer.
 >
 > First-time setup is a **one-time ~1.5 GB download** (takes ~5–10 minutes once, then fast forever).
 >
-> Want me to set it up now? Reply **yes** (or type `setup https://github.com/blotato/contentskills`).
+> Want me to set it up now? Reply **yes** (or type `setup https://github.com/Transformaiton/arve`).

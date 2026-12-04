@@ -553,8 +553,8 @@
       "piece": "overlays/terminal",
       "theme": "ui/claude",
       "props": {
-       "command": "setup blotato contentskills",
-       "reply": "Setting up Blotato content skills…",
+       "command": "set up ARVE",
+       "reply": "Setting up ARVE…",
        "launchAt": 0,
        "typeAt": 0.312,
        "typeFor": 1.2,

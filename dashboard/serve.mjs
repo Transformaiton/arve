@@ -14,6 +14,8 @@
 //   DELETE /api/projects/<name>/review/marks/<id>
 //   POST   /api/projects/<name>/review/marks/<id>/apply   Claude applies just that note to its section and splices it in (npm run patch);
 //                                                         several sections at once. GET …/review also returns {jobs, history}
+//   POST   /api/projects/<name>/library                 {op:'add', theme, category, id, at} or {op:'theme', theme}
+//                                                          writes the piece onto the storyboard at the playhead
 //   POST   /api/projects/<name>/review/undo              {id}: undo one section change (npm run undo), in the background
 //   POST   /api/projects/<name>/thumbnails                {file: "cut.mp4", times: [seconds]} -> small stills in projects/<name>/thumbnails/
 // The storyboard page (/pipeline/storyboard/) is where the user signs off before the video is made:
@@ -37,6 +39,7 @@ import {readReview, writeReview, addMark, updateMark, removeMark, saveShot} from
 import {busy, history, readJobs, setJob} from '../pipeline/segments.mjs';
 import {onCurrentTimeline, trimRounds} from '../pipeline/trim.mjs';
 import {readStoryboard, readProjectJson} from '../pipeline/check.mjs';
+import {applyLibraryAction} from '../pipeline/library-add.mjs';
 import {sectionsOf} from '../pipeline/sections.js';
 import {approvalStatus, approve} from '../pipeline/approve.mjs';
 import {readSettingsSafe} from '../pipeline/settings.mjs';
@@ -318,7 +321,7 @@ function finish(project, file = 'cut.mp4') {
 }
 
 function api(req, res, path) {
-  if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', upstream: 'contentskills', root});      // ARVE: link.mjs still matches on root
+  if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});      // link.mjs matches the server by folder root
   if (path.startsWith('/api/arve')) return handleArveApi(req, res, path);      // ARVE: product API, kept out of the upstream routes
   const fin = /^\/api\/projects\/([a-z0-9-]+)\/final$/.exec(path);
   if (fin) {
@@ -415,6 +418,24 @@ function api(req, res, path) {
     } catch (error) { return sendJson(res, 400, {error: error.message}); }
     return sendJson(res, 405, {error: 'Method not allowed'});
   }
+  // The review library: write a piece onto the storyboard at the playhead, or switch the look.
+  const libraryPath = /^\/api\/projects\/([a-z0-9-]+)\/library$/.exec(path);
+  if (libraryPath && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const project = libraryPath[1], file = join(root, 'projects', project, 'storyboard.json');
+    if (!existsSync(file)) return sendJson(res, 404, {error: `No project "${project}"`});
+    return body(req, res, 8000, data => {
+      const storyboard = JSON.parse(readFileSync(file, 'utf8'));
+      const result = applyLibraryAction(storyboard, data);
+      if (result.applied !== false) {
+        writeFileSync(file, JSON.stringify(storyboard, null, 2) + '\n');
+        const generated = ['build-storyboard.mjs', 'build-storyboard.py'].some(name => existsSync(join(root, 'projects', project, name)));
+        if (generated) result.summary += ' This project also has a storyboard generator, so a later agent run can rewrite the file.';
+        result.generated = generated;
+      }
+      sendJson(res, 200, result);
+    });
+  }
   // POST {status} marks one candidate; POST {pick: true} also chooses it for the cut.
   const match = /^\/api\/projects\/([a-z0-9-]+)\/shots\/([a-z0-9-]+)\/candidates\/(\d+)$/.exec(path);
   if (req.method === 'POST' && match) {
@@ -443,7 +464,7 @@ function handle(req, res) {
   let path;
   try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }
   if (path.startsWith('/api/')) return api(req, res, path);
-  if (path === '/') { res.writeHead(302, {location: '/dashboard/'}).end(); return; }
+  if (path === '/') { res.writeHead(302, {location: '/dashboard/studio.html'}).end(); return; }
   if (path === '/favicon.ico') {      // ARVE: the mascot, generated from arve/branding/logo-source.jpg
     try {
       const icon = join(root, 'arve', 'branding', 'icon.ico'), stat = statSync(icon);

@@ -2,7 +2,7 @@
   "name": "arve",
   "productName": "ARVE",
   "version": "0.1.2",
-  "description": "ARVE, the Advertise Robot Video Editor. A free Windows app for AdvertiseRobot.com members, built on contentskills (AGPL-3.0).",
+  "description": "ARVE, the Advertise Robot Video Editor. A free Windows app for AdvertiseRobot.com members (AGPL-3.0).",
   "author": "AdvertiseRobot (https://advertiserobot.com)",
   "homepage": "https://advertiserobot.com",
   "repository": {
@@ -22,7 +22,7 @@
     "dist": "electron-builder --win nsis",
     "dist:dir": "electron-builder --dir",
     "icons": "python3 arve/scripts/build-icons.py",
-    "arve:test": "node --test arve/providers/provider.test.mjs arve/engines/higgsfield.test.mjs arve/server/brand-html.test.mjs",
+    "arve:test": "node --test arve/providers/provider.test.mjs arve/engines/higgsfield.test.mjs arve/server/brand-html.test.mjs arve/media/videos.test.mjs pipeline/library-add.test.mjs",
     "setup": "node pipeline/setup.mjs",
     "dashboard": "node dashboard/serve.mjs",
     "studio": "node skills/personal-brand-os/scripts/open-viewer.mjs --root .",
@@ -63,7 +63,7 @@
   "build": {
     "appId": "com.advertiserobot.arve",
     "productName": "ARVE",
-    "copyright": "Copyright © AdvertiseRobot. Upstream contentskills is AGPL-3.0-only; see NOTICE and LICENSE.",
+    "copyright": "Copyright © AdvertiseRobot. AGPL-3.0-only; see NOTICE and LICENSE.",
     "asar": false,
     "directories": {
       "output": "dist",

@@ -114,7 +114,7 @@ const STEPS = [
       h('img', {class: 'arve-hero-logo', alt: 'Arve', src: '/arve/branding/icon-256.png'}),
       h('h2', {}, "I'm Arve."),
       h('p', {}, 'I edit short videos with you. ARVE is free for AdvertiseRobot.com members, and the source stays public.'),
-      h('p', {}, 'The engine underneath is contentskills by Blotato. Their name stays in Credits. What you see from here is me.'),
+      h('p', {}, 'Your videos stay on this computer. On the review page, park the playhead and add a look, effect or caption from the library on the right.'),
     ),
   },
   {
@@ -125,6 +125,10 @@ const STEPS = [
       choiceList(),
       keyFields(),
       modelField(),
+      h('div', {class: 'arve-row'},
+        h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => installCli('codex-cli')}, 'Install Codex'),
+        h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => installCli('grok-cli')}, 'How Grok connects'),
+      ),
       h('p', {class: 'arve-status', id: 'arve-test-status'}),
     ),
   },
@@ -132,18 +136,15 @@ const STEPS = [
     title: 'Import a video',
     body: () => h('div', {},
       h('h2', {}, 'Import a video'),
-      h('p', {}, 'The file stays on this computer. In the app, pick it. In a browser, paste the full path.'),
-      h('label', {class: 'arve-field'}, 'Video',
-        h('input', {id: 'arve-video-path', type: 'text', placeholder: 'C:\\Videos\\take.mp4', spellcheck: 'false'})),
-      h('button', {type: 'button', class: 'arve-btn', onclick: pickVideo}, 'Choose a video'),
+        h('p', {}, 'Your videos are the files in your Videos folder. Import copies a file into Videos/ARVE. You can add more folders on Your videos.'),
+        h('p', {}, h('a', {href: '/dashboard/studio.html'}, 'Open your videos')),
     ),
   },
   {
     title: 'Make an edit',
     body: () => h('div', {},
       h('h2', {}, 'Make an edit'),
-      h('p', {}, 'Tell me what you want in the chat. A CLI connection can change the project. An API key can talk it through, and it cannot touch the files.'),
-      h('p', {}, 'I will show you a storyboard first. Press Make my video when it looks right, then mark anything you want different on the review page.'),
+        h('p', {}, 'Pick a style and press Edit it for me. The connected AI cuts and builds the video. After that, fine-tune on the review page: split, add, or remove a layer, then render.'),
     ),
   },
   {
@@ -156,7 +157,7 @@ const STEPS = [
           ? 'ffmpeg is already in the app. Voice, transcription and the effects engines are a one-time download of about 2 GB.'
           : 'ffmpeg needs to be on PATH for a dev checkout. Voice, transcription and the effects engines are a one-time download of about 2 GB.'),
         h('button', {type: 'button', class: 'arve-btn', id: 'arve-setup', onclick: installTools}, setup?.running ? 'Installing…' : 'Install editing tools'),
-        h('p', {class: 'arve-status', id: 'arve-setup-status'}, setup?.running ? 'Working…' : ''),
+        h('pre', {class: 'arve-status', id: 'arve-setup-log'}, setup?.log?.slice(-8).join('\n') || ''),
       );
     },
   },
@@ -172,19 +173,38 @@ async function pickVideo() {
 
 async function installTools() {
   const button = document.getElementById('arve-setup');
-  const status = document.getElementById('arve-setup-status');
+  const status = document.getElementById('arve-setup-log');
   if (button) button.disabled = true;
   await fetch('/api/arve/setup', {method: 'POST'});
   if (state.setupTimer) clearInterval(state.setupTimer);
   state.setupTimer = setInterval(async () => {
     const job = await (await fetch('/api/arve/setup')).json();
-    if (status) status.textContent = job.log?.at(-1) || (job.running ? 'Working…' : '');
+    const lines = (job.log || []).slice(-8).join('\n');
+    if (status) status.textContent = lines || (job.running ? 'Working…' : '');
     if (!job.running) {
       clearInterval(state.setupTimer);
       if (button) button.disabled = false;
-      if (status) status.textContent = job.code === 0 ? 'Editing tools are installed.' : (job.log?.at(-1) || 'Setup stopped. You can run it again.');
+      if (status && job.code === 0) status.textContent = 'Editing tools are installed.';
+      else if (status && !lines) status.textContent = 'Setup stopped. You can run it again.';
     }
   }, 1500);
+}
+
+async function installCli(id) {
+  const status = document.getElementById('arve-test-status');
+  if (status) status.textContent = 'Starting…';
+  const response = await fetch('/api/arve/providers/install', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id})});
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) { if (status) status.textContent = body.error || 'Could not start.'; return; }
+  if (body.detail && !body.running) { if (status) status.textContent = body.detail; return; }
+  const timer = setInterval(async () => {
+    const job = await (await fetch('/api/arve/jobs?id=install')).json();
+    if (status) status.textContent = (job.log || []).slice(-3).join(' · ') || 'Installing…';
+    if (!job.running) {
+      clearInterval(timer);
+      if (status) status.textContent = job.code === 0 ? 'Installed. Sign in once if it asks, then press Next.' : ((job.log || []).at(-1) || 'Install stopped.');
+    }
+  }, 1000);
 }
 
 function openLayer(className, ...nodes) {
@@ -296,8 +316,6 @@ function showCredits() {
     h('div', {class: 'body'},
       h('h2', {}, info.product),
       h('p', {}, info.notice),
-      h('p', {}, `Upstream: ${info.upstream.name} by ${info.upstream.author}.`),
-      h('p', {}, h('a', {href: info.upstream.url, target: '_blank', rel: 'noreferrer'}, info.upstream.url)),
       h('p', {}, `License ${info.license}. ${info.publisher}: `, h('a', {href: info.publisherUrl, target: '_blank', rel: 'noreferrer'}, info.publisherUrl)),
     ),
     h('div', {class: 'arve-row'}, h('button', {type: 'button', class: 'arve-btn', onclick: showSettings}, 'Back')),
@@ -343,11 +361,21 @@ async function onSend(event) {
   if (button) button.disabled = true;
   state.chat.push({role: 'assistant', content: 'Working on it…'});
   renderChat();
+  const review = window.__review;
+  const sel = review?.state?.sel;
+  const context = sel && Number.isFinite(sel.start)
+    ? `The selected part of the video is ${sel.start.toFixed(2)}s to ${sel.end.toFixed(2)}s. Change only that part. Do not ask where.`
+    : (location.pathname.includes('/review/')
+      ? `Nothing is selected. The playhead is at ${Number(review?.state?.time || 0).toFixed(2)}s. If the request does not say where or for how long, ask before you edit.`
+      : '');
+  const messages = state.chat.filter(message => message.content !== 'Working on it…').map((message, index, all) => (
+    message.role === 'user' && index === all.length - 1 && context ? {role: 'user', content: `${context}\n\n${message.content}`} : message
+  ));
   try {
     const response = await fetch('/api/arve/chat', {
       method: 'POST',
       headers: {'content-type': 'application/json'},
-      body: JSON.stringify({messages: state.chat.filter(message => message.content !== 'Working on it…')}),
+      body: JSON.stringify({messages}),
     });
     const body = await response.json();
     state.chat.pop();

@@ -6,6 +6,7 @@
 <title>Review · ARVE</title>
 <link rel="stylesheet" href="/dashboard/style.css">
 <link rel="stylesheet" href="review.css">
+<link rel="stylesheet" href="library.css">
 <link rel="stylesheet" href="/dashboard/theme-studio.css">
 </head>
 <body class="review">
@@ -32,6 +33,7 @@
 </aside>
 
 <div id="app" hidden>
+  <aside id="library" aria-label="Library"></aside>
   <div id="stage">
     <div id="screen">
       <video id="video" playsinline preload="auto"></video>
@@ -75,6 +77,10 @@
       <div class="toolbar">
         <span class="eyebrow">Timeline</span>
         <button id="range-mode" aria-pressed="false" title="Drag on the timeline to select any range (or hold shift and drag)">Mark range</button>
+        <button id="split" type="button" title="Cut the video into two parts at the playhead">Split here</button>
+        <button id="remove-layer" type="button" hidden title="Remove the layer you clicked">Remove layer</button>
+        <button id="render" type="button" title="Make the picture from the timeline">Render</button>
+        <button id="export-open" type="button" title="Save a copy sized for a social app">Export</button>
         <span id="trim-tools"><button type="button" id="trim-head" title="Cut from the start of this scene up to the playhead">✂ Cut start → here</button><button type="button" id="trim-tail" title="Cut from the playhead to the end of this scene">✂ Cut here → end</button></span>
         <span id="trimbar" hidden><span id="trim-sum"></span><button id="trim-apply" class="primary" title="Cut these out of the video now (a few seconds). Every graphic stays on its word; nothing is re-made.">Apply trims</button><button id="trim-reset" class="quiet">Undo</button></span>
         <span id="trim-status" hidden></span>

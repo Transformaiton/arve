@@ -5,20 +5,18 @@ This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU Affero General Public License as published by the Free
 Software Foundation, version 3 only. See the LICENSE file.
 
-ARVE is a fork of contentskills by Blotato:
-  https://github.com/blotato/contentskills
+ARVE is developed by AdvertiseRobot (Royal Dean) for AdvertiseRobot.com members.
+Some portions of the program were written by other authors. Those copyrights
+remain with them, under the same AGPL-3.0-only terms. This NOTICE is not a claim
+over that work. This distribution is ARVE's own product. It is not affiliated
+with any other product.
 
-The upstream copyright remains with its authors. ARVE adds a desktop shell,
-branding, an in-app AI connection and packaging. Those additions are under the
-same AGPL-3.0-only terms. This NOTICE is not a claim over the upstream work.
+Third-party components are listed in THIRD_PARTY_NOTICES.md. The Windows build
+also bundles Electron (MIT), electron-updater (MIT), and FFmpeg binaries via the
+ffmpeg-static (GPL-3.0-or-later) and ffprobe-static packages. FFmpeg's own source
+is at https://ffmpeg.org and https://github.com/eugeneware/ffmpeg-static. You may
+replace the ffmpeg and ffprobe binaries.
 
-Third-party components bundled by contentskills are listed in
-THIRD_PARTY_NOTICES.md. The Windows build also bundles Electron (MIT),
-electron-updater (MIT), and FFmpeg binaries via the ffmpeg-static (GPL-3.0-or-later)
-and ffprobe-static packages. FFmpeg's own source is at https://ffmpeg.org and
-https://github.com/eugeneware/ffmpeg-static. You may replace the ffmpeg and
-ffprobe binaries.
-
-The name ARVE, the Arve robot, and AdvertiseRobot are used by the fork
-maintainer for this distribution. The logo source is arve/branding/logo-source.jpg
-and is meant to be swapped (see arve/branding/README.md).
+The name ARVE, the Arve robot, and AdvertiseRobot are used for this distribution.
+The logo source is arve/branding/logo-source.jpg and is meant to be swapped
+(see arve/branding/README.md).

@@ -101,7 +101,7 @@ async function createWindow(port) {
     shell.openExternal(url);
     return {action: 'deny'};
   });
-  await mainWindow.loadURL(`http://127.0.0.1:${port}/dashboard/`);
+  await mainWindow.loadURL(`http://127.0.0.1:${port}/dashboard/studio.html`);
 }
 
 function sendUpdate(payload) {
@@ -155,6 +155,10 @@ function wireFiles() {
     });
     return result.canceled ? null : result.filePaths[0];
   });
+  ipcMain.handle('arve-pick-folder', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {title: 'Folder of videos', properties: ['openDirectory']});
+    return result.canceled ? null : result.filePaths[0];
+  });
 }
 
 app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } });
@@ -168,7 +172,7 @@ app.whenReady().then(async () => {
   wireFiles();
   try {
     const port = await startServer();
-    log(`Editor at http://127.0.0.1:${port}/dashboard/`);
+    log(`Editor at http://127.0.0.1:${port}/dashboard/studio.html`);
     await createWindow(port);
   } catch (error) {
     log(error.stack || error.message);

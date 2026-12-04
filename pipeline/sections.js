@@ -155,8 +155,8 @@ export function lanesOf(storyboard, timeline) {
     lane('layouts', 'Layout', keys.map((k, i) => ({start: k.at, end: keys[i + 1]?.at ?? D, label: k.to ?? (k.width ? `window ${k.width}×${k.height}` : 'custom'),
       detail: [k.backdrop && `backdrop ${k.backdrop}`, k.ramp === 0 ? 'hard switch' : `${k.ramp ?? .3}s move`].filter(Boolean).join(' · ')})));
     lane('zooms', 'Zooms', (storyboard.zooms ?? []).map(z => ({start: z.start, end: z.end, label: `×${z.scale}`})));
-    lane('effects', 'Effects', (storyboard.effects ?? []).map(e => ({start: e.at, end: e.at + (e.seconds ?? .3), label: e.name, detail: [e.layer === 'all' && 'whole picture', e.theme && `theme ${e.theme}`, `amount ${e.amount ?? .6}`].filter(Boolean).join(' · ')})));
-    lane('transitions', 'Transitions', (storyboard.transitions ?? []).map(t => ({start: t.at - (t.seconds ?? .4) / 2, end: t.at + (t.seconds ?? .4) / 2, at: t.at, label: t.name, detail: [`${t.seconds ?? .4}s`, t.theme && `theme ${t.theme}`].filter(Boolean).join(' · ')})));
+    lane('effects', 'Effects', (storyboard.effects ?? []).map((e, index) => ({start: e.at, end: e.at + (e.seconds ?? .3), label: e.name, index, detail: [e.layer === 'all' && 'whole picture', e.theme && `theme ${e.theme}`, `amount ${e.amount ?? .6}`].filter(Boolean).join(' · ')})));
+    lane('transitions', 'Transitions', (storyboard.transitions ?? []).map((t, index) => ({start: t.at - (t.seconds ?? .4) / 2, end: t.at + (t.seconds ?? .4) / 2, at: t.at, label: t.name, index, detail: [`${t.seconds ?? .4}s`, t.theme && `theme ${t.theme}`].filter(Boolean).join(' · ')})));
     lane('sounds', 'Sounds', (timeline.sounds ?? soundCues(storyboard, D)).map(s => ({start: s.at, end: s.at + .12, at: s.at, label: s.name, detail: `${s.gain != null ? s.gain + ' dB' : 'default level' + (s.trim ? ` ${s.trim} dB` : '')}${s.auto ? ' · automatic' : ''}`, point: true})));
     const spans = [...(storyboard.captionTrack ?? [])].sort((a, b) => a.start - b.start), captions = [], base = storyboard.captions ?? null, name = c => c.hide ? 'hidden' : (c.style ?? base ?? 'none');
     let at = 0;

@@ -22,7 +22,13 @@ const WIN = process.platform === 'win32';
 // use the x64 Python there (Windows runs it through its built-in emulation). Everywhere else: the machine's own Python.
 const WIN_ARM = WIN && [process.arch, process.env.PROCESSOR_ARCHITECTURE, process.env.PROCESSOR_ARCHITEW6432].some(a => /arm64/i.test(a ?? ''));
 const PYTHON = WIN_ARM ? 'cpython-3.13-windows-x86_64-none' : '3.13';
-const run = (command, args) => { if (spawnSync(command, args, {stdio: 'inherit', shell: WIN && command === 'npx'}).status !== 0) throw Error(`${command} ${args[0]} failed`); };
+const run = (command, args) => {
+  const result = spawnSync(command, args, {encoding: 'utf8', shell: WIN && (command === 'npx' || command === 'npm'), maxBuffer: 8 << 20});
+  const tail = `${result.stdout || ''}\n${result.stderr || ''}`.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(-12);
+  for (const line of tail) console.log(line);
+  if (result.error) throw Error(`${command} ${args[0]} failed: ${result.error.message}`);
+  if (result.status !== 0) throw Error(tail.length ? `${command} ${args[0]} failed: ${tail.slice(-4).join(' · ').slice(0, 700)}` : `${command} ${args[0]} failed`);
+};
 const has = command => spawnSync(WIN ? 'where' : 'which', [command]).status === 0;
 const sha256 = async file => { const hash = createHash('sha256'); await pipeline(createReadStream(file), hash); return hash.digest('hex'); };
 
@@ -52,7 +58,7 @@ async function media() {
     console.log(`… fetching ${missing.length} videos and sounds (git lfs pull)`);
     if (git('lfs', 'pull').status === 0 && !missing.some(m => placeholder(join(root, m.file)))) { settle(); console.log('✓ example and gallery videos'); return; }
   }
-  const origin = git('remote', 'get-url', 'origin').stdout.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1] ?? 'blotato/contentskills';
+  const origin = git('remote', 'get-url', 'origin').stdout.trim().match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)?.[1] ?? 'Transformaiton/arve';
   const commit = git('rev-parse', 'HEAD').stdout.trim();
   console.log(`… downloading ${missing.length} videos and sounds (about 450 MB the first time)`);
   let failed = 0;

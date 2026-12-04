@@ -2,11 +2,10 @@
 
 ARVE (Advertise Robot Video Editor) is the free desktop app AdvertiseRobot.com members download.
 The online editor on the site has a small set of effects (about 30) and a **Download PRO** button.
-That button leads here. PRO, in this plan, means the full local editor: the contentskills library
-(100+ themes and effects), no credit meter, the member's own AI, and Arve in the window to walk
-them through an edit. The source stays public under AGPL-3.0-only. Upstream is
-[blotato/contentskills](https://github.com/blotato/contentskills); see [NOTICE](../NOTICE) and
-[UPSTREAM.md](UPSTREAM.md).
+That button leads here. PRO, in this plan, means the full local editor: the theme and effect library
+(100+ looks), no credit meter, the member's own AI, and Arve in the window to walk
+them through an edit. The source stays public under AGPL-3.0-only. This repository is the product.
+See [NOTICE](../NOTICE).
 
 Owner: Royal Dean, AdvertiseRobot.com / Transformaiton.com.
 
@@ -14,7 +13,7 @@ Owner: Royal Dean, AdvertiseRobot.com / Transformaiton.com.
 
 | Piece | State |
 | --- | --- |
-| Rebrand of the window, dashboard, studio, README and package metadata | Done. Blotato logos are out of the UI. Credit stays in Credits, NOTICE and THIRD_PARTY_NOTICES. |
+| Rebrand of the window, dashboard, studio, README and package metadata | Done. The window, dashboard and README are ARVE. |
 | Arve onboarding | Done. First launch walks through connecting AI, importing a video, making an edit, and the one-time tool download. |
 | Windows desktop app | Done. Electron opens the existing editor server in its own window. No terminal. Node is Electron's Node (`ELECTRON_RUN_AS_NODE` for the server and every script it spawns). ffmpeg and ffprobe are bundled via `ffmpeg-static` and `ffprobe-static` and put on PATH. |
 | Installer | Configured. `npm run dist` runs electron-builder NSIS (per-user, Start menu and desktop shortcuts, AGPL shown as the installer licence). GitHub Actions builds it on `windows-latest` when a `v*` tag is pushed. |
@@ -33,7 +32,7 @@ AdvertiseRobot.com
         v
 ARVE (this app)
   free for AR members
-  full contentskills library, local render, member's own AI
+  full theme and effect library, local render, member's own AI
   public source, AGPL
 ```
 
@@ -80,7 +79,7 @@ Also still open: macOS notarization, if a Mac build is added later. Not part of 
 Electron main (arve/desktop/main.mjs)
   |  spawns, with ELECTRON_RUN_AS_NODE=1 and ffmpeg on PATH
   v
-dashboard/serve.mjs          the contentskills server, unchanged apart from the ARVE hooks
+dashboard/serve.mjs          the editor server, with the ARVE hooks marked in the file
   |  injects arve/ui/shell.js into every HTML page
   v
 BrowserWindow at 127.0.0.1   onboarding, Ask Arve, settings, update banner
