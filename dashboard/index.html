@@ -24,6 +24,22 @@
   </header>
   <p id="import-status" class="arve-status"></p>
   <section class="all mine" aria-label="Imported videos"><ol id="library"><li class="empty">Loading…</li></ol></section>
+  <header class="hero"><h2>Generate</h2></header>
+  <form id="generate">
+    <label class="arve-field">Prompt<textarea name="prompt" rows="3" required placeholder="A red shoe spinning on a table"></textarea></label>
+    <label class="arve-field">Kind
+      <select name="mode">
+        <option value="text">Text to video</option>
+        <option value="image">Image to video</option>
+        <option value="avatar">Avatar or lip-sync</option>
+      </select>
+    </label>
+    <label class="arve-field">Project name<input name="project" placeholder="my-video" pattern="[a-z0-9-]+"></label>
+    <label class="arve-field">Image URL<input name="imageUrl" type="url" placeholder="https://…"></label>
+    <label class="arve-field">Audio URL<input name="audioUrl" type="url" placeholder="https://…"></label>
+    <button class="arve-btn" type="submit">Generate</button>
+    <p id="generate-status" class="arve-status"></p>
+  </form>
   <header class="hero"><h2>Finished videos</h2></header>
   <section class="all mine" aria-label="Finished videos"><ol id="finished"><li class="empty">Nothing finished yet.</li></ol></section>
 </main>

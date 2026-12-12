@@ -1,8 +1,14 @@
 # Generative video engines
 
 ARVE edits footage locally. A generative engine is a separate, paid API the
-user connects with their own account. Higgsfield is the first one, because it
-hosts Seedance and the other video models on a single key.
+user connects with their own account. Keys are stored in `settings/user.json`
+(git-ignored) and the browser only sees whether a key is set.
+
+The engines are Higgsfield (`Authorization: Key ID:SECRET`), Kie.ai (Bearer),
+muapi.ai (`x-api-key`) and the Gemini API (`x-goog-api-key`). Each model lists
+its published price in Settings. A Google AI Pro plan cannot be connected
+directly. It includes $10 a month of API credit, claimed in AI Studio on a
+personal Gmail account.
 
 ## Higgsfield
 
@@ -26,5 +32,6 @@ Seedance; they belong in that list once a scene in the editor has a button that
 asks for a clip. The editor should then drop the finished mp4 into the project
 and treat it like any other imported shot.
 
-Do not call Higgsfield from the browser. The key stays in `settings/arve.json`
-(or the installed app's user-data file) and only the local server reads it.
+Do not call a video engine from the browser. The key stays in `settings/user.json`
+and only the local server reads it. An older Higgsfield key in `settings/arve.json`
+is still used until you save a new one.
