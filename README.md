@@ -55,14 +55,14 @@ desktop app, the in-app chat, and packaging.
 
 <table>
 <tr>
-<td><video src="https://github.com/user-attachments/assets/149e3696-3a25-4556-acd2-c43e0c1fb3ca" controls></video></td>
-<td><video src="https://github.com/user-attachments/assets/f262ba4e-1462-467f-b69c-c5422015d6f6" controls></video></td>
-<td><video src="https://github.com/user-attachments/assets/91ab3a73-bae9-485a-a6c3-ada4370a9d89" controls></video></td>
+<td><a href="gallery/reels/arve-edited-this-video-modern.mp4"><img src="docs/readme/themes/modern.jpg" alt="Meet the editor, modern theme" width="200"></a></td>
+<td><a href="gallery/reels/arve-effects-showcase.mp4"><img src="docs/readme/themes/futuristic.jpg" alt="Effects from the library" width="200"></a></td>
+<td><a href="gallery/reels/arve-howto.mp4"><img src="docs/readme/walkthrough-talking-head.jpg" alt="A how-to cut on his own audio" width="200"></a></td>
 </tr>
 <tr>
-<td>One raw take, edited by Claude</td>
-<td>20 effects from the library</td>
-<td>Faceless: a script, a free voice and a narrator</td>
+<td><a href="gallery/reels/arve-edited-this-video-modern.mp4">Meet the editor</a></td>
+<td><a href="gallery/reels/arve-effects-showcase.mp4">Effects from the library</a></td>
+<td><a href="gallery/reels/arve-howto.mp4">A how-to, on his own audio</a></td>
 </tr>
 </table>
 
