@@ -9,8 +9,10 @@ import {SAFE} from '../library/_shared/placement.js';
 import {houseLufs} from './settings.mjs';
 import {describe, buildTimeline, buildFootageTimeline, checkStoryboard, checkFootageStoryboard, pickOf, soundCues, DEFAULT_THEME, LAYOUT_PRESETS} from './timeline.js';
 import {checkSections, sectionsOf, secs} from './sections.js';
+import {linkProjectsDir} from './projects-dir.mjs';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
+linkProjectsDir();
 
 /** Every catalog a theme can use: its own folders, then the shared pieces every theme wears (library/_shared/common). */
 function catalogFiles(theme) {

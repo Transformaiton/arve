@@ -1,13 +1,23 @@
 # ARVE
 
-**Advertise Robot Video Editor.** A free Windows app for [AdvertiseRobot.com](https://advertiserobot.com) members.
-Arve, the robot, walks you through connecting your own AI, importing a video and making an edit. The editor
-underneath is [contentskills](https://github.com/blotato/contentskills) by Blotato (AGPL-3.0). Their copyright
-stays in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+**Advertise Robot Video Editor.** A free editor for [AdvertiseRobot.com](https://advertiserobot.com) members.
+Open Claude Code in any folder and type:
+
+```text
+setup https://github.com/Transformaiton/arve
+```
+
+That clones this repository, asks where to save your videos, installs the tools, and opens the dashboard. Later, say `update ARVE` or press **Update to latest** at the top of the dashboard.
+
+Optional, if you install Claude Code plugins: `/plugin marketplace add Transformaiton/arve` then install the `arve` plugin from that marketplace. The one line above is enough once the plugin is available. Codex and the Grok CLI follow the same `skills/setup/SKILL.md` when this folder is open.
+
+The Windows installer is optional. It is not required to make or edit a video.
+
+Arve walks you through importing a video and making an edit. Copyright for the engine stays in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ![Arve, the robot mascot](arve/branding/icon-256.png)
 
-## Install (Windows)
+## Install (Windows app, optional)
 
 1. Open the [latest release](https://github.com/Transformaiton/arve/releases/latest).
 2. Download `ARVE-Setup-<version>.exe` and run it.
@@ -25,6 +35,7 @@ Node 22 or newer. From this folder:
 npm install
 npm run dev          # Electron window, live server, bundled ffmpeg
 npm run dashboard    # the same editor in a browser, no Electron
+npm run update       # git pull of main, then npm install (browser installs)
 npm run icons        # rebuild icon.ico and the PNG sizes from arve/branding/logo-source.jpg
 npm run arve:test
 npm run dist         # Windows installer (run on Windows, or let GitHub Actions do it)
@@ -44,14 +55,14 @@ desktop app, the in-app chat, and packaging.
 
 <table>
 <tr>
-<td><video src="https://github.com/user-attachments/assets/149e3696-3a25-4556-acd2-c43e0c1fb3ca" controls></video></td>
-<td><video src="https://github.com/user-attachments/assets/f262ba4e-1462-467f-b69c-c5422015d6f6" controls></video></td>
-<td><video src="https://github.com/user-attachments/assets/91ab3a73-bae9-485a-a6c3-ada4370a9d89" controls></video></td>
+<td><a href="gallery/reels/arve-edited-this-video-modern.mp4"><img src="docs/readme/themes/modern.jpg" alt="Meet the editor, modern theme" width="200"></a></td>
+<td><a href="gallery/reels/arve-effects-showcase.mp4"><img src="docs/readme/themes/futuristic.jpg" alt="Effects from the library" width="200"></a></td>
+<td><a href="gallery/reels/arve-howto.mp4"><img src="docs/readme/walkthrough-talking-head.jpg" alt="A how-to cut on his own audio" width="200"></a></td>
 </tr>
 <tr>
-<td>One raw take, edited by Claude</td>
-<td>20 effects from the library</td>
-<td>Faceless: a script, a free voice and a narrator</td>
+<td><a href="gallery/reels/arve-edited-this-video-modern.mp4">Meet the editor</a></td>
+<td><a href="gallery/reels/arve-effects-showcase.mp4">Effects from the library</a></td>
+<td><a href="gallery/reels/arve-howto.mp4">A how-to, on his own audio</a></td>
 </tr>
 </table>
 
@@ -192,7 +203,8 @@ Browse it all playing live on the dashboard.
 │   ├── branding/          Swappable logo source and generated icons
 │   └── runtime/           Bundled ffmpeg/ffprobe path, uv download, first-run setup
 ├── skills/              The agent skills, one folder each with a SKILL.md (also linked as .claude/skills)
-│   ├── setup/             "setup blotato/contentskills": checks tools, runs npm run setup, opens the dashboard
+│   ├── setup/             "setup https://github.com/Transformaiton/arve": clone, tools, videos folder, dashboard
+│   ├── arve-update/       "update ARVE": pull main, npm install, setup only when tools changed
 │   ├── make-video/        The video playbook: faceless videos, talking-head edits, storyboards, re-makes
 │   ├── quality-check/     Checks a finished video and keeps fixing it until it passes
 │   ├── generate/          Optional paid AI footage through kie.ai

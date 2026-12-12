@@ -8,10 +8,10 @@
     {
       "name": "arve",
       "source": "./",
-      "description": "ARVE, the Advertise Robot Video Editor, on the contentskills engine: videos made locally, plus skills for writing, grading, repurposing and scheduling posts."
+      "description": "ARVE. In Claude Code type: setup https://github.com/Transformaiton/arve"
     }
   ],
   "metadata": {
-    "description": "ARVE by AdvertiseRobot: a desktop video editor forked from contentskills."
+    "description": "Install from Claude Code with: setup https://github.com/Transformaiton/arve. Marketplace: /plugin marketplace add Transformaiton/arve"
   }
 }

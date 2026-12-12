@@ -16,6 +16,7 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {join} from 'node:path';
 import {root, tools, paths, voiceModelFiles, findFile, browserName} from './tools.mjs';
+import {writeSetupStamp} from './projects-dir.mjs';
 
 const WIN = process.platform === 'win32';
 // Windows on ARM: OpenCV, the speech tools and the voice runtime publish no ARM builds for Windows, so the environments
@@ -124,5 +125,6 @@ try {
     console.log('… downloading headless browser'); run('npx', ['--yes', '@puppeteer/browsers', 'install', 'chrome-headless-shell@stable', '--path', paths.browser]);
   }
   console.log(`✓ headless browser`);
+  writeSetupStamp();
   console.log('\nSetup complete. Next: npm run dashboard, then ask your agent for a video (docs/REFERENCE.md has two walkthroughs).');
 } catch (error) { console.error('Setup failed: ' + error.message); process.exitCode = 1; }
