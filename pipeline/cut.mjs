@@ -25,7 +25,7 @@ const FADE = .008, HIGHPASS = 'highpass=f=80', CEILING = -1.5, CEILING_MARGIN = 
 // The house level: the user's voice loudness from settings (audio.voiceLufs; default -14, the social-video level), with
 // every phrase levelled first (pipeline/level.py) so a sentence said further from the mic is not quieter.
 const HOUSE = () => houseLufs();   // read when a cut runs, never at import: the dashboard imports this file and must start even with a broken settings file
-const run = (command, args, what) => { const r = spawnSync(command, args, {encoding: 'utf8', maxBuffer: 1 << 28}); if (r.status !== 0) throw Error(`${what} failed.\n${(r.stderr || '').slice(-1500)}`); return r; };
+const run = (command, args, what) => { const r = spawnSync(command, args, {windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28}); if (r.status !== 0) throw Error(`${what} failed.\n${(r.stderr || '').slice(-1500)}`); return r; };
 /** Loudness of a file as loudnorm reports it: {input_i, input_tp, input_lra, input_thresh, target_offset}. */
 export function measureLoudness(file, filters = [], target = '') {
   const {stderr} = run('ffmpeg', ['-hide_banner', '-nostats', '-i', file, '-vn', '-af', [...filters, `loudnorm=${target}print_format=json`].join(','), '-f', 'null', '-'], 'Measuring loudness');
@@ -33,7 +33,7 @@ export function measureLoudness(file, filters = [], target = '') {
 }
 /** Transcribe a recording locally into {words: [{text, start, end}]}. */
 export function transcribe(video, output) {
-  const r = spawnSync(transcribePython(), [join(root, 'pipeline/transcribe.py'), video, output, transcribeModels()], {stdio: ['ignore', 'inherit', 'inherit']});
+  const r = spawnSync(transcribePython(), [join(root, 'pipeline/transcribe.py'), video, output, transcribeModels()], {windowsHide: true, stdio: ['ignore', 'inherit', 'inherit']});
   if (r.status !== 0) throw Error('Transcribing failed.');
 }
 

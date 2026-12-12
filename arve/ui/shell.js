@@ -109,12 +109,12 @@ function higgsfieldFields() {
 
 const STEPS = [
   {
-    title: "I'm Arve.",
+    title: "I'm Alo.",
     body: () => h('div', {},
-      h('img', {class: 'arve-hero-logo', alt: 'Arve', src: '/arve/branding/icon-256.png'}),
-      h('h2', {}, "I'm Arve."),
-      h('p', {}, 'I edit short videos with you. ARVE is free for AdvertiseRobot.com members, and the source stays public.'),
-      h('p', {}, 'The engine underneath is contentskills by Blotato. Their name stays in Credits. What you see from here is me.'),
+      h('img', {class: 'arve-hero-logo', alt: 'Alo', src: '/arve/branding/icon-256.png'}),
+      h('h2', {}, "I'm Alo."),
+      h('p', {}, 'I edit short videos with you inside ARVE. It is free for AdvertiseRobot.com members.'),
+      h('p', {}, 'More about the studio: ', h('a', {href: 'https://transformaiton.net', target: '_blank', rel: 'noreferrer'}, 'transformaiton.net'), '.'),
     ),
   },
   {
@@ -132,10 +132,10 @@ const STEPS = [
     title: 'Import a video',
     body: () => h('div', {},
       h('h2', {}, 'Import a video'),
-      h('p', {}, 'The file stays on this computer. In the app, pick it. In a browser, paste the full path.'),
-      h('label', {class: 'arve-field'}, 'Video',
-        h('input', {id: 'arve-video-path', type: 'text', placeholder: 'C:\\Videos\\take.mp4', spellcheck: 'false'})),
+      h('p', {}, 'Choose a video from your computer. It is copied into your ARVE library. You do not type a path.'),
+      h('input', {id: 'arve-file', type: 'file', accept: 'video/*', style: 'display:none', onchange: onPickedFile}),
       h('button', {type: 'button', class: 'arve-btn', onclick: pickVideo}, 'Choose a video'),
+      h('p', {id: 'arve-file-name', class: 'arve-status'}),
     ),
   },
   {
@@ -148,26 +148,57 @@ const STEPS = [
   },
   {
     title: 'Editing tools',
-    body: () => {
-      const setup = state.data.tools?.setup;
-      return h('div', {},
-        h('h2', {}, 'Editing tools'),
-        h('p', {}, state.data.tools?.ffmpegBundled
-          ? 'ffmpeg is already in the app. Voice, transcription and the effects engines are a one-time download of about 2 GB.'
-          : 'ffmpeg needs to be on PATH for a dev checkout. Voice, transcription and the effects engines are a one-time download of about 2 GB.'),
-        h('button', {type: 'button', class: 'arve-btn', id: 'arve-setup', onclick: installTools}, setup?.running ? 'Installing…' : 'Install editing tools'),
-        h('p', {class: 'arve-status', id: 'arve-setup-status'}, setup?.running ? 'Working…' : ''),
-      );
-    },
+    body: () => h('div', {},
+      h('h2', {}, 'Editing tools'),
+      h('p', {}, 'These are required. Alo installs only what this computer does not already have.'),
+      h('ul', {id: 'arve-tool-list', class: 'arve-tools'}),
+      h('button', {type: 'button', class: 'arve-btn', id: 'arve-setup', onclick: installTools}, 'Install what is missing'),
+      h('p', {class: 'arve-status', id: 'arve-setup-status'}),
+    ),
   },
 ];
 
+async function uploadFile(file) {
+  const status = document.getElementById('arve-file-name');
+  if (status) status.textContent = `Copying ${file.name}…`;
+  const response = await fetch('/api/import', {method: 'POST', headers: {'content-type': 'application/octet-stream', 'x-filename': file.name}, body: file});
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || 'Could not import that video.');
+  if (status) status.textContent = `${file.name} is in your library.`;
+  state.pendingVideo = body.project;
+}
+
+async function onPickedFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try { await uploadFile(file); } catch (error) {
+    const status = document.getElementById('arve-file-name');
+    if (status) status.textContent = error.message;
+  }
+}
+
 async function pickVideo() {
-  const input = document.getElementById('arve-video-path');
   let path = null;
-  try { path = await window.arveDesktop?.pickVideo?.(); } catch { /* browser preview has no picker */ }
-  if (path && input) input.value = path;
-  else if (input && !input.value) input.focus();
+  try { path = await window.arveDesktop?.pickVideo?.(); } catch { /* the browser uses the file input */ }
+  if (path) {
+    const response = await fetch('/api/import/path', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({path})});
+    const body = await response.json().catch(() => ({}));
+    const status = document.getElementById('arve-file-name');
+    if (status) status.textContent = response.ok ? 'That video is in your library.' : (body.error || 'Could not import that video.');
+    if (response.ok) state.pendingVideo = body.project;
+    return;
+  }
+  document.getElementById('arve-file')?.click();
+}
+
+async function paintTools() {
+  const list = document.getElementById('arve-tool-list');
+  if (!list) return;
+  const data = await (await fetch('/api/arve/tools')).json();
+  state.toolsReady = Boolean(data.ready);
+  list.replaceChildren(...data.lines.map(line => h('li', {class: line.ok ? 'ok' : 'miss'}, `${line.ok ? 'Installed' : 'Missing'} · ${line.name}${line.size ? ` (${line.size})` : ''}${line.ok ? '' : ` — ${line.detail}`}`)));
+  const next = document.querySelector('#arve-onboarding .arve-row .arve-btn:last-child');
+  if (next && steps()[state.step]?.title === 'Editing tools') next.disabled = !state.toolsReady;
 }
 
 async function installTools() {
@@ -182,7 +213,8 @@ async function installTools() {
     if (!job.running) {
       clearInterval(state.setupTimer);
       if (button) button.disabled = false;
-      if (status) status.textContent = job.code === 0 ? 'Editing tools are installed.' : (job.log?.at(-1) || 'Setup stopped. You can run it again.');
+      if (status) status.textContent = job.code === 0 ? 'Editing tools are installed.' : (job.log?.at(-1) || 'Setup stopped. The message above is the installer’s own error.');
+      paintTools().catch(() => {});
     }
   }, 1500);
 }
@@ -201,36 +233,40 @@ function redraw() {
   else if (document.getElementById('arve-settings')) showSettings();
 }
 
+function steps() {
+  // The coding tool that set ARVE up is already the editor. Do not ask for a second one.
+  return state.data?.settings?.agent ? STEPS.filter((_, index) => index !== 1) : STEPS;
+}
+
 function showOnboarding() {
-  const step = STEPS[state.step];
+  const list = steps();
+  const step = list[state.step] || list[0];
   const panel = h('div', {class: 'arve-dialog', id: 'arve-onboarding'},
-    h('div', {class: 'arve-steps'}, ...STEPS.map((_, index) => h('i', {class: index <= state.step ? 'on' : ''}))),
+    h('div', {class: 'arve-steps'}, ...list.map((_, index) => h('i', {class: index <= state.step ? 'on' : ''}))),
     h('div', {class: 'body'}, step.body()),
     h('div', {class: 'arve-row'},
-      h('button', {type: 'button', class: 'arve-btn ghost', onclick: async () => { await save({onboarded: true}); closeLayer(); }}, 'Skip'),
+      steps()[state.step]?.title === 'Editing tools' ? null : h('button', {type: 'button', class: 'arve-btn ghost', onclick: async () => { await save({onboarded: true}); closeLayer(); }}, 'Skip'),
       state.step ? h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => { state.step -= 1; showOnboarding(); }}, 'Back') : null,
-      h('button', {type: 'button', class: 'arve-btn', onclick: onNext}, state.step === STEPS.length - 1 ? 'Start editing' : 'Next'),
+      h('button', {type: 'button', class: 'arve-btn', onclick: onNext, disabled: step?.title === 'Editing tools' && !state.toolsReady}, state.step === steps().length - 1 ? 'Start editing' : 'Next'),
     ),
   );
   openLayer('arve-backdrop', panel);
+  if (step?.title === 'Editing tools') paintTools().catch(() => {});
 }
 
 async function onNext() {
   const root = document.getElementById('arve-onboarding');
-  if (state.step === 1 && root) {
+  if (steps()[state.step]?.title === 'Connect your AI' && root) {
     const status = document.getElementById('arve-test-status');
     try {
       await collectAndSave(root);
       const probe = await (await fetch('/api/arve/providers/test', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: state.data.settings.provider})})).json();
       if (status) status.textContent = probe.detail;
-      if (!probe.ok) { if (status) status.textContent = `${probe.detail} You can skip and connect this later.`; return; }
+      if (!probe.ok && status) status.textContent = `${probe.detail} You can continue. You do not need to install another AI tool.`;
     } catch (error) { if (status) status.textContent = error.message; return; }
   }
-  if (state.step === 2) {
-    const path = document.getElementById('arve-video-path')?.value.trim();
-    if (path) state.pendingVideo = path;
-  }
-  if (state.step === STEPS.length - 1) {
+  if (steps()[state.step]?.title === 'Editing tools' && !state.toolsReady) return;
+  if (state.step === steps().length - 1) {
     await save({onboarded: true});
     closeLayer();
     if (state.pendingVideo) openChat(`Edit this video: ${state.pendingVideo}`);
@@ -246,11 +282,11 @@ function showSettings() {
     h('header', {}, h('img', {alt: '', src: '/arve/branding/icon-64.png'}), h('b', {}, 'Settings'), h('span', {class: 'arve-grow'}), h('button', {class: 'arve-x', type: 'button', onclick: closeLayer, 'aria-label': 'Close'}, '×')),
     h('div', {class: 'body'},
       h('h2', {}, 'Your AI'),
-      h('p', {}, 'CLI connections use the subscription login on this computer and can edit. API keys are chat only.'),
+      h('p', {}, 'The coding tool you set ARVE up in applies notes. You do not need to install a second AI tool. API keys are chat only.'),
       choiceList(),
       keyFields(),
       modelField(),
-      provider ? h('p', {class: 'arve-muted'}, provider.login) : null,
+      provider?.available ? h('p', {class: 'arve-muted'}, provider.login) : h('p', {class: 'arve-muted'}, 'Tell your agent: apply my notes'),
       h('p', {class: 'arve-status', id: 'arve-test-status'}),
       h('h2', {}, 'Higgsfield'),
       higgsfieldFields(),
@@ -296,9 +332,8 @@ function showCredits() {
     h('div', {class: 'body'},
       h('h2', {}, info.product),
       h('p', {}, info.notice),
-      h('p', {}, `Upstream: ${info.upstream.name} by ${info.upstream.author}.`),
-      h('p', {}, h('a', {href: info.upstream.url, target: '_blank', rel: 'noreferrer'}, info.upstream.url)),
-      h('p', {}, `License ${info.license}. ${info.publisher}: `, h('a', {href: info.publisherUrl, target: '_blank', rel: 'noreferrer'}, info.publisherUrl)),
+      h('p', {}, h('a', {href: 'https://transformaiton.net', target: '_blank', rel: 'noreferrer'}, 'transformaiton.net')),
+      h('p', {}, `License ${info.license}.`),
     ),
     h('div', {class: 'arve-row'}, h('button', {type: 'button', class: 'arve-btn', onclick: showSettings}, 'Back')),
   ));
@@ -318,17 +353,50 @@ function openChat(seed) {
     : `${provider?.label || 'No AI'} is connected for chat. It cannot edit files.`;
   openLayer('arve-layer', h('aside', {class: 'arve-drawer', id: 'arve-chat'},
     h('header', {}, h('img', {alt: '', src: '/arve/branding/icon-64.png'}),
-      h('div', {}, h('b', {}, 'Ask Arve'), h('span', {}, note)),
+      h('div', {}, h('b', {}, 'Alo'), h('span', {}, note)),
       h('span', {class: 'arve-grow'}),
       h('button', {class: 'arve-x', type: 'button', onclick: closeLayer, 'aria-label': 'Close'}, '×')),
     h('div', {class: 'arve-log', id: 'arve-log'}),
     h('form', {class: 'arve-compose', onsubmit: onSend},
-      h('textarea', {id: 'arve-input', placeholder: 'Edit the hook, or ask how a theme works', required: true}),
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => {
+        const input = h('input', {type: 'file', accept: 'video/*', style: 'display:none', onchange: async event => {
+          const file = event.target.files?.[0];
+          if (!file) return;
+          state.chat.push({role: 'assistant', content: `Importing ${file.name}…`});
+          renderChat();
+          try { await uploadFile(file); state.chat.push({role: 'assistant', content: 'It is in your library on the home page.'}); }
+          catch (error) { state.chat.push({role: 'assistant', content: error.message}); }
+          renderChat();
+        }});
+        document.body.append(input); input.click();
+      }}, 'Import video'),
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: learnStyle}, 'Learn a new style'),
+      h('textarea', {id: 'arve-input', placeholder: 'Ask how to add a video', required: true}),
       h('button', {class: 'arve-btn', type: 'submit', id: 'arve-send'}, 'Send')),
   ));
   renderChat();
   if (seed) document.getElementById('arve-input').value = seed;
   document.getElementById('arve-input').focus();
+}
+
+async function learnStyle() {
+  const url = window.prompt('Paste an Instagram, TikTok, or YouTube Shorts link');
+  if (!url) return;
+  const name = window.prompt('Name this editing style');
+  if (!name) return;
+  state.chat.push({role: 'user', content: `Learn a style named ${name} from ${url}`});
+  state.chat.push({role: 'assistant', content: 'Downloading that reel…'});
+  renderChat();
+  try {
+    const response = await fetch('/api/arve/styles', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({url, name})});
+    const body = await response.json();
+    state.chat.pop();
+    state.chat.push({role: 'assistant', content: response.ok ? `Saved “${body.name}” on the Edit styles page.` : (body.error || 'Could not learn that style.')});
+  } catch (error) {
+    state.chat.pop();
+    state.chat.push({role: 'assistant', content: error.message});
+  }
+  renderChat();
 }
 
 async function onSend(event) {
@@ -446,7 +514,8 @@ function mount() {
     const dock = h('div', {id: 'arve-dock', class: 'arve-dock'},
       h('button', {class: 'arve-btn ghost', type: 'button', onclick: showSettings}, 'Settings'),
       h('button', {class: 'arve-ask', type: 'button', onclick: () => openChat()},
-        h('img', {alt: '', src: '/arve/branding/icon-64.png'}), 'Ask Arve'));
+        h('img', {alt: '', src: '/arve/branding/icon-64.png'}), 'Ask Alo'),
+      h('a', {class: 'arve-btn ghost', href: '/dashboard/'}, 'Home'));
     document.body.append(dock);
   }
   mountUpdate();

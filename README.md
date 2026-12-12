@@ -1,17 +1,22 @@
 # ARVE
 
-**Advertise Robot Video Editor.** A free editor for [AdvertiseRobot.com](https://advertiserobot.com) members.
-Open Claude Code in any folder and type:
+**Advertise Robot Video Editor.** A free editor for [AdvertiseRobot.com](https://advertiserobot.com) members. You use it from inside a coding chat: Claude Code, the Codex app, or Grok. Make an empty folder named `ARVE` on your Desktop, open that folder in the app, and paste:
 
 ```text
-setup https://github.com/Transformaiton/arve
+Set up ARVE from https://github.com/Transformaiton/arve in this folder
 ```
 
-That clones this repository, asks where to save your videos, installs the tools, and opens the dashboard. Later, say `update ARVE` or press **Update to latest** at the top of the dashboard.
+That fills the folder you already opened, installs the tools (about 2 GB the first time), and opens the editor. Your videos go in a folder called `ARVE` inside Videos. Later, say `update ARVE` or press **Update to latest**.
 
-Optional, if you install Claude Code plugins: `/plugin marketplace add Transformaiton/arve` then install the `arve` plugin from that marketplace. The one line above is enough once the plugin is available. Codex and the Grok CLI follow the same `skills/setup/SKILL.md` when this folder is open.
+Pick the app you already have. Each guide is written for someone who usually only uses chat:
 
-The Windows installer is optional. It is not required to make or edit a video.
+- [Codex desktop app](docs/INSTALL-CODEX.md) (Projects, then Create project, then add the folder)
+- [Claude Code](docs/INSTALL-CLAUDE-CODE.md)
+- [Grok](docs/INSTALL-GROK.md)
+
+Use the strongest full model in that app, not a light or mini one. You do not install a second AI tool. A Windows installer is coming later. It is not how you set ARVE up today.
+
+Optional, if you install Claude Code plugins: `/plugin marketplace add Transformaiton/arve` then install the `arve` plugin. The one line above is enough without the plugin. Codex reads `.agents/skills`. Grok reads `.grok/skills` and `skills/`.
 
 Arve walks you through importing a video and making an edit. Copyright for the engine stays in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -53,27 +58,11 @@ desktop app, the in-app chat, and packaging.
 
 ![100 looks from one take: effects, themes, filters, captions, text, 3D, charts, app UI, transitions and finished reels](gallery/showcase/showcase-16x9.jpg)
 
-<table>
-<tr>
-<td><a href="gallery/reels/arve-edited-this-video-modern.mp4"><img src="docs/readme/themes/modern.jpg" alt="Meet the editor, modern theme" width="200"></a></td>
-<td><a href="gallery/reels/arve-effects-showcase.mp4"><img src="docs/readme/themes/futuristic.jpg" alt="Effects from the library" width="200"></a></td>
-<td><a href="gallery/reels/arve-howto.mp4"><img src="docs/readme/walkthrough-talking-head.jpg" alt="A how-to cut on his own audio" width="200"></a></td>
-</tr>
-<tr>
-<td><a href="gallery/reels/arve-edited-this-video-modern.mp4">Meet the editor</a></td>
-<td><a href="gallery/reels/arve-effects-showcase.mp4">Effects from the library</a></td>
-<td><a href="gallery/reels/arve-howto.mp4">A how-to, on his own audio</a></td>
-</tr>
-</table>
+A showcase reel will be added later. The picture above is a contact sheet of editing styles.
 
 ## Using it with an AI agent as well
 
-The desktop app has its own chat (Ask Arve). You can still open this folder in Claude Code, Codex or another agent.
-Tell it:
-
-```text
-setup https://github.com/Transformaiton/arve
-```
+The desktop app has its own chat (Alo). The usual way in is still the folder you opened in Claude Code, Codex, or Grok. The setup line is at the top of this page. If the review page cannot find a command-line tool, it says **Tell your agent: apply my notes** and saves the request in the project. Say that in the same chat. Do not install a second AI tool.
 
 ## How to use it
 
@@ -193,7 +182,7 @@ Browse it all playing live on the dashboard.
 
 ```text
 .  (this repository, the ARVE app)
-├── NOTICE               Upstream credit (contentskills by Blotato) and the AGPL terms
+├── NOTICE               Copyright and the AGPL terms
 ├── AGENTS.md            Instructions for every coding agent. CLAUDE.md and GEMINI.md just import it.
 ├── arve/                The ARVE product: desktop app, branding, AI providers, Higgsfield, onboarding
 │   ├── desktop/           Electron main process (window, updater, no terminal)
@@ -210,7 +199,7 @@ Browse it all playing live on the dashboard.
 │   ├── generate/          Optional paid AI footage through kie.ai
 │   ├── personal-brand-os/ Weekly 7-day brand system, custom carousel styles + PNG renderer, and live 3-tab Brand Studio (`npm run studio`)
 │   └── content-coach/, brand-brief/, post-writer/, post-grader/,
-│       viral-hooks/, repurpose/, post-scheduler/    Writing and posting (posting goes through Blotato)
+│       viral-hooks/, repurpose/, post-scheduler/    Writing and posting
 ├── pipeline/            The engine (Node and Python): cut, transcribe, find faces, voice, render,
 │   │                    combine, check, patch one section, undo. Every npm run command lives here.
 │   ├── storyboard/        The storyboard page you approve before anything renders
@@ -251,11 +240,7 @@ Created on your computer, never committed:
 
 ## Credits and licence
 
-ARVE is maintained by [AdvertiseRobot](https://advertiserobot.com) (Royal Dean, [Transformaiton](https://transformaiton.com))
-and is free for AdvertiseRobot.com members. The source is public.
-
-The video engine, themes, skills and pipeline are **contentskills by Blotato**:
-https://github.com/blotato/contentskills
+ARVE is maintained by [Transformaiton](https://transformaiton.net) (Royal Dean) and is free for AdvertiseRobot.com members. The source is public.
 
 The code is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`); see [LICENSE](LICENSE)
 and [NOTICE](NOTICE). Fonts, models, Electron and the bundled FFmpeg binaries keep their own licences

@@ -9,12 +9,12 @@ import {fileURLToPath} from 'node:url';
 import {root, effectsPython} from './tools.mjs';
 import {inspect} from './inspect.mjs';
 
-const check = args => spawnSync(effectsPython(), [join(root, 'pipeline/qa.py'), ...args], {stdio: 'inherit'}).status ?? 1;
+const check = args => spawnSync(effectsPython(), [join(root, 'pipeline/qa.py'), ...args], {windowsHide: true, stdio: 'inherit'}).status ?? 1;
 /** Checks the finished video; first records what is on screen in every frame (out/layout.json) if the video is newer than that record. Returns 0 = PASS, 1 = FAIL. */
 export async function qa(args) {
   const project = args.find(a => !a.startsWith('--')), out = join(root, 'projects', project ?? '', 'out'), video = join(out, 'cut.mp4'), log = join(out, 'layout.json');
   if (project && /^[a-z0-9-]+$/.test(project) && existsSync(video) && (!existsSync(log) || statSync(log).mtimeMs < statSync(video).mtimeMs)) {
-    const {fps} = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'json', video], {encoding: 'utf8'}).stdout).streams[0].r_frame_rate.split('/').reduce((a, b) => ({fps: a / b}));
+    const {fps} = JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'json', video], {windowsHide: true, encoding: 'utf8'}).stdout).streams[0].r_frame_rate.split('/').reduce((a, b) => ({fps: a / b}));
     await inspect(project, {rate: Math.round(fps) || 30, file: 'layout.json'});
   }
   return check(args);

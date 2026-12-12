@@ -10,7 +10,7 @@ import {voicePython, voiceModels} from './tools.mjs';
 try {
   const project = process.argv[2];
   const eleven = join(root, 'pipeline/voice_elevenlabs.py');
-  if (project === '--list-elevenlabs') { process.exitCode = spawnSync(voicePython(), [eleven, '--list'], {stdio: 'inherit'}).status ?? 1; process.exit(); }
+  if (project === '--list-elevenlabs') { process.exitCode = spawnSync(voicePython(), [eleven, '--list'], {windowsHide: true, stdio: 'inherit'}).status ?? 1; process.exit(); }
   const storyboard = readStoryboard(project);
   // "provider": "recorded": the narration was made elsewhere (e.g. one ElevenLabs take split per shot by a project
   // script) and is already in voice/voice.json. Nothing is generated; it only checks every line is covered.
@@ -25,6 +25,6 @@ try {
   }
   const args = storyboard?.voice?.provider === 'elevenlabs' ? [eleven, join(root, 'projects', project)]
     : [join(root, 'pipeline/voice.py'), join(root, 'projects', project), voiceModels()];
-  const result = spawnSync(voicePython(), args, {stdio: 'inherit'});
+  const result = spawnSync(voicePython(), args, {windowsHide: true, stdio: 'inherit'});
   process.exitCode = result.status ?? 1;
 } catch (error) { console.error(error.message); process.exitCode = 1; }

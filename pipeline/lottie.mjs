@@ -11,4 +11,4 @@ const themes = join(root, 'library/themes'), has = t => existsSync(join(themes, 
 const theme = process.argv[2];
 if (!theme) { console.log('Themes with a Lottie generator: ' + readdirSync(themes).filter(has).join(', ') + '\nUsage: npm run lottie -- <theme>'); process.exit(0); }
 if (!/^[a-z0-9-]+$/.test(theme) || !has(theme)) { console.error(`No Lottie generator for theme "${theme}".`); process.exit(1); }
-process.exit(spawnSync(process.execPath, [join(themes, theme, 'lottie/generate.mjs')], {stdio: 'inherit'}).status ?? 1);
+process.exit(spawnSync(process.execPath, [join(themes, theme, 'lottie/generate.mjs')], {windowsHide: true, stdio: 'inherit'}).status ?? 1);

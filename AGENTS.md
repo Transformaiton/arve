@@ -1,15 +1,50 @@
-# ARVE
+# ARVE — set up in this folder
 
-This folder is **ARVE**, the Advertise Robot Video Editor (https://github.com/Transformaiton/arve). When the user says `setup https://github.com/Transformaiton/arve`, `set up ARVE`, or `install ARVE`, follow `skills/setup/SKILL.md`. When they say `update ARVE` or `/arve-update`, follow `skills/arve-update/SKILL.md`. Do not clone any other video editor over this folder. `npm run dev` opens the optional desktop app. `npm run dist` builds the Windows installer. `npm run dashboard` is the usual way to open the editor.
+This file is for Claude Code, Codex (including the Codex desktop app), and Grok. When the user says "set up ARVE", "Set up ARVE from https://github.com/Transformaiton/arve in this folder", "install ARVE", or "setup https://github.com/Transformaiton/arve", do the procedure below. The same steps are in `skills/setup/SKILL.md` (Codex also loads it from `.agents/skills`, Grok from `.grok/skills` and `skills/`). When they say "update ARVE" or "update to latest", follow `skills/arve-update/SKILL.md`. Do not clone any other video editor. The Windows exe is on hold. `npm run dashboard` opens the editor. `npm run dev` is the optional desktop app.
+
+## Clone into the current folder
+
+The folder the user has open is the destination. Do not clone to `~/ARVE` or `%USERPROFILE%\ARVE`.
+
+- If this folder already has `AGENTS.md` and `pipeline/setup.mjs`, it is ARVE. Stay here.
+- If it is empty, run `git clone https://github.com/Transformaiton/arve .` from inside it.
+- If it is not empty and is not ARVE yet, clone to a temporary directory and move the files in (including dotfiles), or run `git init`, `git remote add origin https://github.com/Transformaiton/arve.git`, `git fetch origin`, and `git checkout -f -B main origin/main`. Do not nest a second `arve` folder. Do not overwrite a file the user already put here; stop and name it if one would be replaced.
+- Then `git lfs install` and `git lfs pull` when `git-lfs` exists.
+
+## One yes, then install everything
+
+Ask once: "I'll install git, Git LFS, Node 22, ffmpeg, and uv if any are missing, then download about 2 GB of editing tools. OK?" After they say yes, do not ask again. Do not ask them to install Claude, Codex, or Grok.
+
+- Windows: `powershell -ExecutionPolicy Bypass -File scripts/install-prereqs.ps1`
+- macOS and Linux: `bash scripts/install-prereqs.sh`
+
+If Node or uv lands in the user folder, add `$HOME/.local/bin` to PATH for the rest of the session. Then, from this folder:
+
+```bash
+npm install
+npm run setup
+npm run doctor
+```
+
+`npm run doctor` prints `PASS` or `FAIL` for every tool. If a line fails, show that line and the installer's own error. Do not hide it. Run setup again only for the failed piece.
+
+Record which tool is driving you, so the dashboard does not ask them to connect a different one:
+
+```bash
+node pipeline/agent.mjs --record --agent claude
+```
+
+Use `codex` in Codex and `grok` in Grok. If you omit `--agent`, the script reads `CODEX_*`, `CLAUDECODE`, or `GROK_*`.
+
+Videos go in `~/Videos/ARVE` (on Windows, `%USERPROFILE%\Videos\ARVE`) unless they already named a folder. Create it and run `node pipeline/projects-dir.mjs --set "<that path>"`. Tell them the path. Do not ask a second question.
+
+`npm run link` prints the editor address. Open it and give them that address. Say they can ask for a video, and that later they say "update ARVE" or press **Update to latest**.
+
+## Notes the editor queues
+
+If `projects/<name>/agent-request.md` exists, the review page saved an edit because no CLI was on PATH. Apply that file, then delete it. Tell the user you applied their notes. Do not tell them to install another AI tool.
 
 # Video editor — instructions for coding agents
-
-**Setup, first thing.** When the user says "setup", "set me up", "set up ARVE", or "setup https://github.com/Transformaiton/arve":
-1. Follow `skills/setup/SKILL.md`. Clone https://github.com/Transformaiton/arve (default `~/ARVE`, or `%USERPROFILE%\ARVE` on Windows) only after they confirm the folder.
-2. Check Node 22+, FFmpeg, uv, and git. Ask before installing what is missing.
-3. Ask where their videos should be saved (suggest `~/Videos/ARVE`) and run `node pipeline/projects-dir.mjs --set "<folder>"`.
-4. Run `npm install`, `npm run setup`, then `npm run link`, and open the address it prints.
-The details, written for a user who has never used a terminal, are in "Set me up" below.
 
 This repository is ARVE (https://github.com/Transformaiton/arve). Besides the video skills, `skills/` holds the writing skills (content-coach,
 brand-brief, post-writer, post-grader, viral-hooks, repurpose, post-scheduler), `personal-brand-os` (weekly 7-day calendar,
@@ -35,20 +70,7 @@ file; agents other than Claude Code should open it directly). Read it before mak
 The user may not know what a terminal, Homebrew, npm or Node is. Never ask them to type a command; do it for them
 and explain in one plain sentence what you are installing and why.
 
-**"Set me up"** (or any first-run request, or when a command fails because a tool is missing):
-1. Check `node --version` (22+), `ffmpeg -version` and `uv --version`.
-2. Install what is missing, simplest route first:
-   - `uv`: its official installer needs no admin rights (`curl -LsSf https://astral.sh/uv/install.sh | sh`).
-   - Node 22+ and FFmpeg: with Homebrew if `brew` exists (`brew install node ffmpeg`). Without it, Homebrew's
-     installer or Node's macOS installer asks for the Mac password: tell the user a macOS password prompt is coming and
-     that typing it there is expected. Never ask them to paste a password into the chat.
-   - Re-check each tool afterwards and add new install locations to PATH for the rest of the session if needed.
-   - If Windows reports that Smart App Control blocked a Python component, pause setup and tell the user which file was blocked if known. Keep Smart App Control and Defender enabled and leave their exclusions unchanged.
-3. `npm run setup` (about 1.5 GB of downloads; it prints progress and skips finished steps, so re-running is safe).
-   Tell the user roughly how long it will take.
-4. Make the tool theirs: if `settings/user.json` does not exist, ask for their name, their social handle and (optionally)
-   what they do, and write them there (see "The user's settings" below). Never guess these.
-5. Start the dashboard (below) and finish with the link and one line: "Ask me for a video whenever you're ready."
+**"Set me up"** (or "set up ARVE in this folder"): follow "Clone into the current folder" at the top of this file. Ask once for consent to install missing tools, then run the prereq script, `npm install`, `npm run setup`, and `npm run doctor`. Record the agent with `node pipeline/agent.mjs --record`. Do not ask them to install a second AI tool. If Windows reports that Smart App Control blocked a Python component, pause and tell them which file was blocked if known. Keep Smart App Control and Defender enabled and leave their exclusions unchanged. Do not guess their name or handle. Finish with the link from `npm run link` and one line: "Ask me for a video whenever you're ready."
 
 **"Open my dashboard"**: `npm run link` starts the dashboard if it is not running and prints its address; open that
 (`open <url>` on macOS) and give the link.
@@ -62,7 +84,8 @@ another program has that one, so a typed `localhost:4600` can open the wrong pag
 Everything about the person using this tool lives in two files, not in code, pieces or docs:
 
 - `settings/user.json` (git-ignored; `settings/user.example.json` is the template): who they are and how they like their
-  videos. It overrides `settings/defaults.json` key by key, so it only needs the keys that differ.
+  videos. It overrides `settings/defaults.json` key by key, so it only needs the keys that differ. `agent` is `claude`,
+  `codex`, or `grok`, written when they set ARVE up. Leave it unless they switch tools.
   - `me`: `name`, `handle`, `role`, `brand`, `keyword` (their usual comment call-to-action word), `avatar` (a server path).
     Pieces take these as defaults through placeholders: a piece writes `handle: '{me.handle}'` in its `defaults` and the
     loader fills it in (`library/_shared/settings.js`). A new piece that shows a name, handle or call to action must do

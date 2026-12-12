@@ -1,11 +1,15 @@
 // /api/arve/* — the product API. The upstream server delegates any path under
 // this prefix here and otherwise stays the contentskills server.
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {root} from '../../pipeline/tools.mjs';
 import {applyRuntimePath, bundledBinaries} from '../runtime/binaries.mjs';
 import {HIGGSFIELD_MODELS, generationRequest, probeHiggsfield} from '../engines/higgsfield.mjs';
 import {commandExists} from '../providers/cli.mjs';
+import {QUEUE_MESSAGE} from '../providers/edit.mjs';
+import {helpReply} from './help.mjs';
+import {checks} from '../../pipeline/doctor.mjs';
+import {learnStyle} from '../../pipeline/learn-style.mjs';
 import {allProviders, completeWith, describeProvider, findProvider, probeProvider} from '../providers/index.mjs';
 import {publicSettings, readSettings, writeSettings} from '../providers/store.mjs';
 import {setupState, startSetup} from './setup-job.mjs';
@@ -39,11 +43,10 @@ function credits() {
   return {
     product: product.name,
     fullName: product.fullName,
-    publisher: product.publisher,
-    publisherUrl: product.publisherUrl,
-    upstream: product.upstream,
+    publisher: 'Transformaiton',
+    publisherUrl: 'https://transformaiton.net',
     license: 'AGPL-3.0-only',
-    notice: 'ARVE is a fork of contentskills by Blotato. The upstream project stays credited here and in NOTICE. The ARVE name and the robot mascot are the fork’s.',
+    notice: 'ARVE is the Advertise Robot Video Editor. Alo is the editor in the app. See https://transformaiton.net',
   };
 }
 
@@ -63,9 +66,12 @@ export async function handleArveApi(req, res, path) {
   try {
     if (req.method === 'GET' && path === '/api/arve/bootstrap') {
       const settings = readSettings();
+      const selected = findProvider(settings.provider);
+      const cliReady = Boolean(selected && selected.kind === 'cli' && commandExists(selected.command()));
       return send(res, 200, {
         product: {...product, version: pkg.version},
         settings: publicSettings(settings),
+        edit: {mode: cliReady ? 'cli' : 'queue', message: QUEUE_MESSAGE},
         providers: allProviders().map(provider => describeProvider(provider, settings)),
         higgsfield: {models: HIGGSFIELD_MODELS, ...publicSettings(settings).higgsfield},
         tools: tools(),
@@ -114,17 +120,60 @@ export async function handleArveApi(req, res, path) {
       const id = body.id || readSettings().provider;
       return send(res, 200, {id, ...(await probeProvider(id))});
     }
+    if (req.method === 'GET' && path === '/api/arve/tools') {
+      const sizes = {
+        ffmpeg: 'uses the copy already on this computer',
+        'voice environment': 'about 400 MB',
+        'effects environment': 'about 250 MB',
+        'transcribe environment': 'about 500 MB',
+        'voice model': 'about 380 MB',
+        'headless browser': 'about 150 MB',
+        'npm packages': 'the editor’s own files',
+        uv: 'a small installer',
+        node: 'Node 22',
+        git: 'already used to download ARVE',
+        'git-lfs': 'video files',
+      };
+      const editing = new Set(['ffmpeg', 'voice environment', 'effects environment', 'transcribe environment', 'voice model', 'headless browser']);
+      const lines = checks().filter(line => editing.has(line.name)).map(line => ({...line, size: sizes[line.name] || ''}));
+      return send(res, 200, {lines, ready: lines.every(line => line.ok)});
+    }
+    if (req.method === 'GET' && path === '/api/arve/styles') {
+      const dir = join(root, 'style', 'learned');
+      if (!existsSync(dir)) return send(res, 200, {styles: []});
+      const styles = readdirSync(dir).map(id => {
+        try { return JSON.parse(readFileSync(join(dir, id, 'style.json'), 'utf8')); } catch { return null; }
+      }).filter(Boolean);
+      return send(res, 200, {styles});
+    }
+    if (req.method === 'POST' && path === '/api/arve/styles') {
+      const body = await readJson(req);
+      try { return send(res, 200, learnStyle({url: body.url, name: body.name})); }
+      catch (error) { return send(res, 400, {error: error.message}); }
+    }
     if (req.method === 'POST' && path === '/api/arve/chat') {
-      if (chatBusy) return send(res, 409, {error: 'Arve is still answering the previous message.'});
+      if (chatBusy) return send(res, 409, {error: 'Alo is still answering the previous message.'});
       const body = await readJson(req);
       const messages = Array.isArray(body.messages) ? body.messages : [];
-      if (!messages.some(message => message?.role === 'user' && String(message.content || '').trim())) return send(res, 400, {error: 'Type a message first.'});
+      const last = [...messages].reverse().find(message => message?.role === 'user' && String(message.content || '').trim());
+      if (!last) return send(res, 400, {error: 'Type a message first.'});
+      const known = helpReply(last.content);
+      if (known) return send(res, 200, {text: known, provider: 'alo'});
       const settings = readSettings();
       const id = body.provider || settings.provider;
+      const provider = findProvider(id);
+      if (!provider || (provider.kind === 'cli' && !commandExists(provider.command()))) {
+        return send(res, 200, {text: 'Alo can answer how-to questions from here. Press Import video on the home page to add a video. A connected coding tool is not required for that.'});
+      }
       chatBusy = true;
       try {
-        const result = await completeWith(id, messages, settings);
+        const result = await Promise.race([
+          completeWith(id, messages, settings),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('The AI tool did not answer within 20 seconds.')), 20000)),
+        ]);
         return send(res, 200, result);
+      } catch (error) {
+        return send(res, 200, {text: `Alo could not reach the AI tool (${error.message}). Press Import video on the home page to add a video.`});
       } finally { chatBusy = false; }
     }
     if (req.method === 'POST' && path === '/api/arve/engines/higgsfield/test') {
@@ -140,7 +189,7 @@ export async function handleArveApi(req, res, path) {
       const body = await readJson(req);
       if (body.restart === false) return send(res, 200, applyUpdate());
       const port = String(process.env.PORT || process.env.ARVE_UPDATE_PORT || 4600);
-      const child = spawn(process.execPath, [join(root, 'pipeline', 'update.mjs'), '--apply', '--restart'], {
+      const child = spawn(process.execPath, [join(root, 'pipeline', 'update.mjs'), '--apply', '--restart'], {windowsHide: true,
         cwd: root,
         detached: true,
         stdio: 'ignore',

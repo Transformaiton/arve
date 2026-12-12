@@ -28,6 +28,6 @@ try {
   const restored = withRangeFrom(current, before, entry);
   writeFileSync(file + '.undo.tmp', JSON.stringify(restored, null, 2) + '\n'); renameSync(file + '.undo.tmp', file);
   console.log(`Put the storyboard entries of ${entry.section} back as they were before "${entry.label}". Re-making that section…`);
-  const run = spawnSync(process.execPath, [join(root, 'pipeline/patch.mjs'), project, entry.section, '--label', `undo: ${entry.label}`], {stdio: 'inherit'});
+  const run = spawnSync(process.execPath, [join(root, 'pipeline/patch.mjs'), project, entry.section, '--label', `undo: ${entry.label}`], {windowsHide: true, stdio: 'inherit'});
   process.exitCode = run.status ?? 1;
 } catch (error) { console.error(error.message); process.exitCode = 1; }

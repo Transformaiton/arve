@@ -266,7 +266,7 @@ export function effectStamps(project, themeDirs, python) {
   const key = sha([VERSION, files, themeDirs.map(dir => [relative(root, dir), fileStamp(join(dir, 'effects/theme_effects.py'))])]);
   const file = join(cacheDir(project), 'effect-stamps.json');
   try { const kept = JSON.parse(readFileSync(file, 'utf8')); if (kept.key === key) return kept.stamps; } catch {}
-  const r = spawnSync(python, [join(root, 'pipeline/effect_stamps.py'), ...themeDirs], {encoding: 'utf8', maxBuffer: 1 << 24});
+  const r = spawnSync(python, [join(root, 'pipeline/effect_stamps.py'), ...themeDirs], {windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 24});
   let stamps = null; try { stamps = r.status === 0 ? JSON.parse(r.stdout) : null; } catch {}
   if (!stamps) { console.warn('  (could not fingerprint the effects one by one, so every chunk is keyed on the whole effects code)'); return null; }
   mkdirSync(dirname(file), {recursive: true}); writeFileSync(file, JSON.stringify({key, stamps}));

@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {completeApi} from './api.mjs';
 import {CLI_PROVIDERS, runCli} from './cli.mjs';
-import {editorCommand, NEEDS_CLI} from './edit.mjs';
+import {editorCommand, NEEDS_CLI, planEdit, QUEUE_MESSAGE} from './edit.mjs';
 import {publicSettings, readSettings, writeSettings} from './store.mjs';
 
 test('a subscription CLI is driven by its stdout', async () => {
@@ -50,10 +50,14 @@ test('an API key cannot start an edit, and each CLI has its own edit flags', () 
   const codex = CLI_PROVIDERS.find(provider => provider.id === 'codex-cli').editArgs('task');
   assert.deepEqual(codex, ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '--ask-for-approval', 'never', 'task']);
   const grok = CLI_PROVIDERS.find(provider => provider.id === 'grok-cli').editArgs('task');
-  assert.deepEqual(grok, ['-p', 'task', '--yes']);
+  assert.deepEqual(grok, ['-p', 'task', '--permission-mode', 'acceptEdits']);
   assert.match(CLI_PROVIDERS.find(provider => provider.id === 'claude-cli').editGuide, /CLAUDE\.md/);
   assert.match(CLI_PROVIDERS.find(provider => provider.id === 'codex-cli').editGuide, /AGENTS\.md/);
   assert.match(CLI_PROVIDERS.find(provider => provider.id === 'grok-cli').editGuide, /\.grok-plugin/);
+  const queued = planEdit('change the hook', 'demo', file.replace(/arve\.json$/, ''));
+  assert.equal(queued.mode, 'queue');
+  assert.equal(queued.message, QUEUE_MESSAGE);
+  assert.match(readFileSync(queued.file, 'utf8'), /change the hook/);
   delete process.env.ARVE_SETTINGS;
 });
 

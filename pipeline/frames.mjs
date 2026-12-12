@@ -49,7 +49,7 @@ try {
     for (const f of readdirSync(dir)) if (f.endsWith('.jpg')) rmSync(join(dir, f));
     scenes.forEach((s, i) => {
       const f = Math.max(0, Math.min(total - 1, Math.round(s.t * fps)));
-      spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', join(output, String(f).padStart(5, '0') + '.jpg'), '-vf', 'scale=378:-2', '-q:v', '3', join(dir, `${String(i + 1).padStart(2, '0')}-${s.id}.jpg`)], {stdio: 'inherit'});
+      spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', join(output, String(f).padStart(5, '0') + '.jpg'), '-vf', 'scale=378:-2', '-q:v', '3', join(dir, `${String(i + 1).padStart(2, '0')}-${s.id}.jpg`)], {windowsHide: true, stdio: 'inherit'});
       // the scene over time: four moments side by side (before, during, after), for the card's frame strip
       const fs = s.across.map(t => Math.max(0, Math.min(total - 1, Math.round(t * fps))));
       spawnSync('ffmpeg', ['-v', 'error', '-y', ...fs.flatMap(n => ['-i', join(output, String(n).padStart(5, '0') + '.jpg')]),
@@ -61,7 +61,7 @@ try {
     const dir = join(root, 'projects', project, 'out', 'review', 'strip'); rmSync(dir, {recursive: true, force: true}); mkdirSync(dir, {recursive: true});
     const frames = strip.times.map((t, i) => {
       const f = Math.max(0, Math.min(total - 1, Math.round(t * fps))), file = `${String(i + 1).padStart(2, '0')}.jpg`;
-      spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', join(output, String(f).padStart(5, '0') + '.jpg'), '-vf', 'scale=270:-2', '-q:v', '4', join(dir, file)], {stdio: 'inherit'});
+      spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', join(output, String(f).padStart(5, '0') + '.jpg'), '-vf', 'scale=270:-2', '-q:v', '4', join(dir, file)], {windowsHide: true, stdio: 'inherit'});
       return {t: +(f / fps).toFixed(2), file};
     });
     writeFileSync(join(dir, 'strip.json'), JSON.stringify({made: Date.now(), step: strip.step, duration: storyboard.footage.duration, frames}));
@@ -73,7 +73,7 @@ try {
     const layout = only.map((_, i) => `${(i % cols)}*${w}_${Math.floor(i / cols)}*${Math.round(w * 16 / 9)}`.replace(/(\d+)\*(\d+)/g, (m, a, b) => a * b)).join('|');
     const graph = parts.join(';') + ';' + only.map((_, i) => `[v${i}]`).join('') + (only.length > 1 ? `xstack=inputs=${only.length}:layout=${layout}:fill=black` : 'null');
     const sheet = join(output, 'sheet.jpg');
-    if (spawnSync('ffmpeg', ['-v', 'error', '-y', ...only.flatMap(f => ['-i', join(output, String(f).padStart(5, '0') + '.jpg')]), '-filter_complex', graph, '-frames:v', '1', sheet], {stdio: 'inherit'}).status !== 0) throw Error('Could not write the sheet');
+    if (spawnSync('ffmpeg', ['-v', 'error', '-y', ...only.flatMap(f => ['-i', join(output, String(f).padStart(5, '0') + '.jpg')]), '-filter_complex', graph, '-frames:v', '1', sheet], {windowsHide: true, stdio: 'inherit'}).status !== 0) throw Error('Could not write the sheet');
     console.log(`Sheet: projects/${project}/out/frames/sheet.jpg (${rows} row(s) of ${cols})`);
   }
   // Catch caption and text problems over the whole clip now, not after the full make (--no-check skips it).

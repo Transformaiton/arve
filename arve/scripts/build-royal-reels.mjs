@@ -126,12 +126,12 @@ const reels = [
 ];
 
 const run = (cmd, args, what) => {
-  const result = spawnSync(cmd, args, {stdio: 'inherit', cwd: root, env: process.env});
+  const result = spawnSync(cmd, args, {windowsHide: true, stdio: 'inherit', cwd: root, env: process.env});
   if (result.status !== 0) throw Error(what + ' failed');
 };
 
 const probe = file => {
-  const out = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], {encoding: 'utf8'});
+  const out = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], {windowsHide: true, encoding: 'utf8'});
   return Number(out.stdout.trim());
 };
 
@@ -179,7 +179,7 @@ for (const reel of reels) {
     run(process.execPath, ['pipeline/check.mjs', reel.project], 'check');
     run(process.execPath, ['pipeline/approve.mjs', reel.project], 'approve');
     console.log(`==== make ${reel.project} ====`);
-    const made = spawnSync(process.execPath, ['pipeline/make.mjs', reel.project, '--scale', '1', '--jobs', '2'], {stdio: 'inherit', cwd: root, env: process.env});
+    const made = spawnSync(process.execPath, ['pipeline/make.mjs', reel.project, '--scale', '1', '--jobs', '2'], {windowsHide: true, stdio: 'inherit', cwd: root, env: process.env});
     const cut = join(root, 'projects', reel.project, 'out', 'cut.mp4');
     copyFileSync(cut, join(root, reel.out));
     if (reel.footageOut) copyFileSync(clip, join(root, reel.footageOut));
