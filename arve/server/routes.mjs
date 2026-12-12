@@ -9,6 +9,8 @@ import {commandExists} from '../providers/cli.mjs';
 import {allProviders, completeWith, describeProvider, findProvider, probeProvider} from '../providers/index.mjs';
 import {publicSettings, readSettings, writeSettings} from '../providers/store.mjs';
 import {setupState, startSetup} from './setup-job.mjs';
+import {spawn} from 'node:child_process';
+import {applyUpdate, checkUpdate} from '../../pipeline/update.mjs';
 
 const product = JSON.parse(readFileSync(join(root, 'arve', 'product.json'), 'utf8'));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -128,6 +130,24 @@ export async function handleArveApi(req, res, path) {
     if (req.method === 'POST' && path === '/api/arve/engines/higgsfield/test') {
       const field = readSettings().higgsfield;
       return send(res, 200, await probeHiggsfield(field));
+    }
+    if (req.method === 'GET' && path === '/api/arve/update') {
+      if (process.env.ARVE_DESKTOP === '1') return send(res, 200, {mode: 'electron', detail: 'This installed app updates from GitHub Releases. Use Update now.'});
+      return send(res, 200, {mode: 'git', ...checkUpdate()});
+    }
+    if (req.method === 'POST' && path === '/api/arve/update') {
+      if (process.env.ARVE_DESKTOP === '1') return send(res, 409, {error: 'This installed app updates from GitHub Releases. Use Update now.'});
+      const body = await readJson(req);
+      if (body.restart === false) return send(res, 200, applyUpdate());
+      const port = String(process.env.PORT || process.env.ARVE_UPDATE_PORT || 4600);
+      const child = spawn(process.execPath, [join(root, 'pipeline', 'update.mjs'), '--apply', '--restart'], {
+        cwd: root,
+        detached: true,
+        stdio: 'ignore',
+        env: {...process.env, ARVE_UPDATE_PORT: port, ARVE_DASHBOARD_PID: String(process.pid)},
+      });
+      child.unref();
+      return send(res, 202, {started: true, detail: 'Updating. The dashboard restarts when it finishes.'});
     }
     if (req.method === 'POST' && path === '/api/arve/engines/higgsfield') {
       const body = await readJson(req, 20000);

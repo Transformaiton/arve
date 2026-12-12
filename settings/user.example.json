@@ -1,5 +1,6 @@
 {
-  "_about": "Copy to settings/user.json (git-ignored) and change what you like. Only the keys you set override settings/defaults.json.",
+  "_about": "Copy to settings/user.json (git-ignored) and change what you like. Only the keys you set override settings/defaults.json. projectsDir is the folder all video projects are saved in. Leave it out to keep them in projects/ inside ARVE. An update never deletes that folder.",
+  "projectsDir": "",
   "me": {
     "name": "Alex Rivera",
     "handle": "alexmakes",

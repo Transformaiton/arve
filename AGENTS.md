@@ -1,19 +1,17 @@
-# ARVE (this fork)
+# ARVE
 
-This folder is **ARVE**, the Advertise Robot Video Editor (https://github.com/Transformaiton/arve), a fork of contentskills. Product code lives in `arve/` (desktop shell, branding, AI connections, Higgsfield). Do not clone `blotato/contentskills` over this folder. Upstream sync is `docs/UPSTREAM.md`. The playbook below is the video engine and still applies when making a video. `npm run dev` opens the desktop app. `npm run dist` builds the Windows installer.
+This folder is **ARVE**, the Advertise Robot Video Editor (https://github.com/Transformaiton/arve). When the user says `setup https://github.com/Transformaiton/arve`, `set up ARVE`, or `install ARVE`, follow `skills/setup/SKILL.md`. When they say `update ARVE` or `/arve-update`, follow `skills/arve-update/SKILL.md`. Do not clone any other video editor over this folder. `npm run dev` opens the optional desktop app. `npm run dist` builds the Windows installer. `npm run dashboard` is the usual way to open the editor.
 
-# ContentSkills video — instructions for coding agents
+# Video editor — instructions for coding agents
 
-**Setup, first thing.** When the user says "setup", "set me up", "set up contentskills" or "setup blotato/contentskills":
-1. If this folder is not the repository yet, clone it: `git clone https://github.com/blotato/contentskills` and work inside it.
-2. Check Node 22+, FFmpeg and uv (`node --version`, `ffmpeg -version`, `uv --version`); install what is missing.
-3. Run `npm run setup` (about 2 GB of downloads; safe to run again). It also fetches the example and gallery videos,
-   so Git LFS does not need to be installed.
-4. Run `npm run link`, open the address it prints, and tell the user: "Ask me for a video whenever you're ready."
+**Setup, first thing.** When the user says "setup", "set me up", "set up ARVE", or "setup https://github.com/Transformaiton/arve":
+1. Follow `skills/setup/SKILL.md`. Clone https://github.com/Transformaiton/arve (default `~/ARVE`, or `%USERPROFILE%\ARVE` on Windows) only after they confirm the folder.
+2. Check Node 22+, FFmpeg, uv, and git. Ask before installing what is missing.
+3. Ask where their videos should be saved (suggest `~/Videos/ARVE`) and run `node pipeline/projects-dir.mjs --set "<folder>"`.
+4. Run `npm install`, `npm run setup`, then `npm run link`, and open the address it prints.
 The details, written for a user who has never used a terminal, are in "Set me up" below.
 
-"setup blotato contentskills" always means this repository (https://github.com/blotato/contentskills), never the older
-`blotato-skills` one, whose skills moved here. Besides the video skills, `skills/` holds the writing skills (content-coach,
+This repository is ARVE (https://github.com/Transformaiton/arve). Besides the video skills, `skills/` holds the writing skills (content-coach,
 brand-brief, post-writer, post-grader, viral-hooks, repurpose, post-scheduler), `personal-brand-os` (weekly 7-day calendar,
 custom carousel styles, local PNG carousel rendering, live 3-tab Brand Studio via `npm run studio` on port 4610, and weekly
 growth reviews — sharing the same `brand-brief.md`, `style/profile.json`, and `make-video` pipeline), and `generate` (paid AI

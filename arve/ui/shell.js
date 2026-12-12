@@ -362,6 +362,50 @@ async function onSend(event) {
   }
 }
 
+function mountGitUpdate() {
+  if (window.arveDesktop) return;
+  const bar = h('div', {class: 'arve-update', id: 'arve-git-update-bar'},
+    h('span', {id: 'arve-git-update-text'}, 'Checking for updates…'),
+    h('button', {type: 'button', id: 'arve-git-update', class: 'arve-btn'}, 'Update to latest'));
+  document.body.append(bar);
+  const text = () => document.getElementById('arve-git-update-text');
+  const button = document.getElementById('arve-git-update');
+  const paint = data => {
+    if (!data) return;
+    if (data.error) { text().textContent = data.error; return; }
+    if (!data.git) { text().textContent = data.detail || 'Not a git install.'; button.hidden = true; return; }
+    if (data.behind) {
+      const titles = (data.commits || []).slice(0, 3).map(commit => commit.title).join(' · ');
+      text().textContent = `Update available. ${data.detail}${titles ? ' ' + titles : ''}`;
+    } else text().textContent = data.detail || 'You are on the latest version.';
+  };
+  fetch('/api/arve/update').then(response => response.json()).then(paint).catch(() => { text().textContent = 'Could not check for updates.'; });
+  button.onclick = async () => {
+    button.disabled = true;
+    text().textContent = 'Updating…';
+    try {
+      const response = await fetch('/api/arve/update', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
+      if (response.status === 202) {
+        text().textContent = 'Updating. This page reloads when the dashboard is back.';
+        const wait = async () => {
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          try { const probe = await fetch('/api/arve/bootstrap'); if (probe.ok) location.reload(); else wait(); }
+          catch { wait(); }
+        };
+        wait();
+        return;
+      }
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || 'Update failed.');
+      text().textContent = 'Updated.';
+      location.reload();
+    } catch (error) {
+      text().textContent = error.message;
+      button.disabled = false;
+    }
+  };
+}
+
 function mountUpdate() {
   const bar = h('div', {class: 'arve-update', hidden: true},
     h('span', {id: 'arve-update-text'}, ''),
@@ -406,6 +450,7 @@ function mount() {
     document.body.append(dock);
   }
   mountUpdate();
+  mountGitUpdate();
   if (!state.data.settings.onboarded) showOnboarding();
 }
 

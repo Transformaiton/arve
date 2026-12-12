@@ -33,6 +33,7 @@ import {execFile, spawn} from 'node:child_process';
 import {createReadStream, statSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, appendFileSync, copyFileSync, rmSync} from 'node:fs';
 import {dirname, extname, join, normalize, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {linkProjectsDir} from '../pipeline/projects-dir.mjs';
 import {readReview, writeReview, addMark, updateMark, removeMark, saveShot} from '../pipeline/review-store.mjs';
 import {busy, history, readJobs, setJob} from '../pipeline/segments.mjs';
 import {onCurrentTimeline, trimRounds} from '../pipeline/trim.mjs';
@@ -488,6 +489,7 @@ function handle(req, res) {
 
 /** Start the server. Port 0 picks a free port. Resolves with {server, port}. */
 export function start(port = 4600) {
+  try { const linked = linkProjectsDir(); if (linked.warning) console.log(linked.warning); } catch (error) { console.error(error.message); }
   return new Promise((ok, bad) => {
     // one bad request (a broken settings file, an unreadable project) answers 500; it never stops the server
     const safe = (req, res) => { const fail = error => { console.error(`${req.method} ${req.url}: ${error.stack ?? error}`); if (!res.headersSent) sendJson(res, 500, {error: String(error.message ?? error)}); else res.end(); };
