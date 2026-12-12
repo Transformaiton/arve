@@ -50,7 +50,7 @@ test('an API key cannot start an edit, and each CLI has its own edit flags', () 
   const codex = CLI_PROVIDERS.find(provider => provider.id === 'codex-cli').editArgs('task');
   assert.deepEqual(codex, ['exec', '--json', '--skip-git-repo-check', '--sandbox', 'workspace-write', '--ask-for-approval', 'never', 'task']);
   const grok = CLI_PROVIDERS.find(provider => provider.id === 'grok-cli').editArgs('task');
-  assert.deepEqual(grok, ['-p', 'task', '--yes']);
+  assert.deepEqual(grok, ['-p', 'task', '--permission-mode', 'acceptEdits']);
   assert.match(CLI_PROVIDERS.find(provider => provider.id === 'claude-cli').editGuide, /CLAUDE\.md/);
   assert.match(CLI_PROVIDERS.find(provider => provider.id === 'codex-cli').editGuide, /AGENTS\.md/);
   assert.match(CLI_PROVIDERS.find(provider => provider.id === 'grok-cli').editGuide, /\.grok-plugin/);

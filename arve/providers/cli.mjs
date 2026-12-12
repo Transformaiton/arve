@@ -43,10 +43,10 @@ export const CLI_PROVIDERS = [
     maturity: 'best-effort',
     command: () => process.env.GROK_BIN || 'grok',
     versionArgs: ['--version'],
-    promptArgs: prompt => ['-p', prompt],
+    promptArgs: prompt => ['-p', prompt, '--permission-mode', 'dontAsk'],
     editFormat: 'text',
     editGuide: 'Follow AGENTS.md, the plugin notes in .grok-plugin/, and skills/make-video/SKILL.md in this repository.',
-    editArgs: prompt => ['-p', prompt, '--yes'],
+    editArgs: prompt => ['-p', prompt, '--permission-mode', 'acceptEdits'],
     login: 'Install the Grok CLI and sign in once. If your build uses different flags, set GROK_BIN and adjust editArgs in arve/providers/cli.mjs.',
   },
 ];
