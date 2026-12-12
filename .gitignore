@@ -19,7 +19,8 @@ node-compile-cache/
 *.pem
 
 # User workspaces and generated output; curated examples will live in examples/
-/projects/
+# /projects with no trailing slash also ignores the symlink to the videos folder.
+/projects
 /test-runs/
 /settings/user.json
 /style/profile.json
