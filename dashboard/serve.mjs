@@ -45,7 +45,7 @@ import {themeFile} from '../pipeline/tools.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
 import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product shell injected into every page
 import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
-import {narrateEditor, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, not a hard-coded claude
+import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, or a note the open agent applies
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style', 'arve'];   // ARVE: logo, shell and credits assets
@@ -217,6 +217,8 @@ function startSegmentApply(project, id) {
   if (applies.get(project) && !applies.get(project).finished) throw Error('Your AI is applying all the notes to this video right now.');
   const section = mark.section || `${mark.start}-${mark.end}`, key = `${project}/${section}`;
   if (busy(project, section) || (segmentRuns.get(key) && !segmentRuns.get(key).finished)) throw Error(`Section ${section} is already being worked on. Add the note and apply it when that finishes.`);
+  const plan = planEdit(segmentPrompt(project, mark, section), project);
+  if (plan.mode === 'queue') return {section, state: 'queued', queued: true, message: plan.message, file: plan.file};
   const launched = spawnEditor(segmentPrompt(project, mark, section));
   updateMark(data, id, {status: 'in-progress'}); writeReview(root, project, data);
   const log = join(root, 'projects', project, 'out', 'jobs', `${section}.log`);
@@ -267,6 +269,8 @@ function startApply(project) {
   if (applies.get(project) && !applies.get(project).finished) throw Error('Your AI is already working on this video.');
   if (makes.get(project) && !makes.get(project).finished) throw Error('A make is already running for this project.');
   if (!openVideoNotes(project).length) throw Error('There are no open notes to apply.');
+  const plan = planEdit(applyPrompt(project), project);
+  if (plan.mode === 'queue') return {queued: true, message: plan.message, file: plan.file};
   const launched = spawnEditor(applyPrompt(project));
   const log = join(root, 'projects', project, 'out', 'apply.log');
   mkdirSync(join(root, 'projects', project, 'out'), {recursive: true});

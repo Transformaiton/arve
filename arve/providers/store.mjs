@@ -14,6 +14,7 @@ export const DEFAULT_MODELS = {
 const DEFAULTS = {
   onboarded: false,
   provider: 'claude-cli',
+  agent: '',
   keys: {},
   models: {...DEFAULT_MODELS},
   higgsfield: {keyId: '', secret: '', model: 'bytedance/seedance-2.5/text-to-video'},
@@ -29,6 +30,7 @@ export function readSettings() {
   return {
     onboarded: Boolean(parsed.onboarded),
     provider: typeof parsed.provider === 'string' ? parsed.provider : DEFAULTS.provider,
+    agent: typeof parsed.agent === 'string' ? parsed.agent : DEFAULTS.agent,
     keys: {...DEFAULTS.keys, ...(parsed.keys ?? {})},
     models: {...DEFAULT_MODELS, ...(parsed.models ?? {})},
     higgsfield: {...DEFAULTS.higgsfield, ...(parsed.higgsfield ?? {})},
@@ -41,6 +43,7 @@ export function writeSettings(next) {
   const safe = {
     onboarded: Boolean(next.onboarded),
     provider: String(next.provider || DEFAULTS.provider),
+    agent: typeof next.agent === 'string' ? next.agent : DEFAULTS.agent,
     keys: next.keys ?? {},
     models: {...DEFAULT_MODELS, ...(next.models ?? {})},
     higgsfield: {...DEFAULTS.higgsfield, ...(next.higgsfield ?? {})},
@@ -63,6 +66,7 @@ export function publicSettings(settings = readSettings()) {
   return {
     onboarded: settings.onboarded,
     provider: settings.provider,
+    agent: settings.agent || '',
     keys,
     models: settings.models,
     higgsfield: {

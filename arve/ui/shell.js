@@ -201,15 +201,21 @@ function redraw() {
   else if (document.getElementById('arve-settings')) showSettings();
 }
 
+function steps() {
+  // The coding tool that set ARVE up is already the editor. Do not ask for a second one.
+  return state.data?.settings?.agent ? STEPS.filter((_, index) => index !== 1) : STEPS;
+}
+
 function showOnboarding() {
-  const step = STEPS[state.step];
+  const list = steps();
+  const step = list[state.step] || list[0];
   const panel = h('div', {class: 'arve-dialog', id: 'arve-onboarding'},
-    h('div', {class: 'arve-steps'}, ...STEPS.map((_, index) => h('i', {class: index <= state.step ? 'on' : ''}))),
+    h('div', {class: 'arve-steps'}, ...list.map((_, index) => h('i', {class: index <= state.step ? 'on' : ''}))),
     h('div', {class: 'body'}, step.body()),
     h('div', {class: 'arve-row'},
       h('button', {type: 'button', class: 'arve-btn ghost', onclick: async () => { await save({onboarded: true}); closeLayer(); }}, 'Skip'),
       state.step ? h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => { state.step -= 1; showOnboarding(); }}, 'Back') : null,
-      h('button', {type: 'button', class: 'arve-btn', onclick: onNext}, state.step === STEPS.length - 1 ? 'Start editing' : 'Next'),
+      h('button', {type: 'button', class: 'arve-btn', onclick: onNext}, state.step === steps().length - 1 ? 'Start editing' : 'Next'),
     ),
   );
   openLayer('arve-backdrop', panel);
@@ -217,20 +223,20 @@ function showOnboarding() {
 
 async function onNext() {
   const root = document.getElementById('arve-onboarding');
-  if (state.step === 1 && root) {
+  if (steps()[state.step]?.title === 'Connect your AI' && root) {
     const status = document.getElementById('arve-test-status');
     try {
       await collectAndSave(root);
       const probe = await (await fetch('/api/arve/providers/test', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: state.data.settings.provider})})).json();
       if (status) status.textContent = probe.detail;
-      if (!probe.ok) { if (status) status.textContent = `${probe.detail} You can skip and connect this later.`; return; }
+      if (!probe.ok && status) status.textContent = `${probe.detail} You can continue. You do not need to install another AI tool.`;
     } catch (error) { if (status) status.textContent = error.message; return; }
   }
-  if (state.step === 2) {
+  if (steps()[state.step]?.title === 'Import a video') {
     const path = document.getElementById('arve-video-path')?.value.trim();
     if (path) state.pendingVideo = path;
   }
-  if (state.step === STEPS.length - 1) {
+  if (state.step === steps().length - 1) {
     await save({onboarded: true});
     closeLayer();
     if (state.pendingVideo) openChat(`Edit this video: ${state.pendingVideo}`);
@@ -246,11 +252,11 @@ function showSettings() {
     h('header', {}, h('img', {alt: '', src: '/arve/branding/icon-64.png'}), h('b', {}, 'Settings'), h('span', {class: 'arve-grow'}), h('button', {class: 'arve-x', type: 'button', onclick: closeLayer, 'aria-label': 'Close'}, '×')),
     h('div', {class: 'body'},
       h('h2', {}, 'Your AI'),
-      h('p', {}, 'CLI connections use the subscription login on this computer and can edit. API keys are chat only.'),
+      h('p', {}, 'The coding tool you set ARVE up in applies notes. You do not need to install a second AI tool. API keys are chat only.'),
       choiceList(),
       keyFields(),
       modelField(),
-      provider ? h('p', {class: 'arve-muted'}, provider.login) : null,
+      provider?.available ? h('p', {class: 'arve-muted'}, provider.login) : h('p', {class: 'arve-muted'}, 'Tell your agent: apply my notes'),
       h('p', {class: 'arve-status', id: 'arve-test-status'}),
       h('h2', {}, 'Higgsfield'),
       higgsfieldFields(),

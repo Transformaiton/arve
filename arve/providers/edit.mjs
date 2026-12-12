@@ -2,12 +2,15 @@
 // whichever one is selected in Settings, using that tool's own login. An API key
 // cannot edit files.
 import {spawn} from 'node:child_process';
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
 import {CLI_PROVIDERS, commandExists} from './cli.mjs';
 import {findProvider} from './index.mjs';
 import {readSettings} from './store.mjs';
 import {root} from '../../pipeline/tools.mjs';
 
 export const NEEDS_CLI = 'Editing needs a CLI tool. An API key can chat in Ask Arve, and it cannot change the project. In Settings, connect Claude Code, the Codex CLI, or the Grok CLI.';
+export const QUEUE_MESSAGE = 'Tell your agent: apply my notes';
 
 function fail(message, extra = {}) {
   const error = new Error(message);
@@ -54,6 +57,28 @@ export function narrateEditor(child, format, say) {
     pending = lines.pop() ?? '';
     for (const line of lines) narrateLine(format, line, say);
   });
+}
+
+/** Save an edit for the coding tool that already has this folder open. */
+export function writeAgentRequest(project, task, rootDir = root) {
+  const dir = join(rootDir, 'projects', project || '_inbox');
+  mkdirSync(dir, {recursive: true});
+  const file = join(dir, 'agent-request.md');
+  writeFileSync(file, `# Apply my notes\n\n${QUEUE_MESSAGE}\n\n${task}\n`);
+  return file;
+}
+
+/**
+ * Use the selected CLI when it is installed. Otherwise queue the same request
+ * as a file. Never tell the user to install a second AI tool.
+ */
+export function planEdit(task, project, rootDir = root) {
+  try {
+    return {mode: 'cli', ...editorCommand(task)};
+  } catch {
+    const file = writeAgentRequest(project, task, rootDir);
+    return {mode: 'queue', message: QUEUE_MESSAGE, file};
+  }
 }
 
 /** Spawn the selected CLI in the repo. The caller owns the close handler. */

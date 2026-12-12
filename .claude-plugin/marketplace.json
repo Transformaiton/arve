@@ -8,10 +8,10 @@
     {
       "name": "arve",
       "source": "./",
-      "description": "ARVE. In Claude Code type: setup https://github.com/Transformaiton/arve"
+      "description": "ARVE. Open a folder and type: Set up ARVE from https://github.com/Transformaiton/arve in this folder"
     }
   ],
   "metadata": {
-    "description": "Install from Claude Code with: setup https://github.com/Transformaiton/arve. Marketplace: /plugin marketplace add Transformaiton/arve"
+    "description": "Open a folder and type: Set up ARVE from https://github.com/Transformaiton/arve in this folder. Marketplace: /plugin marketplace add Transformaiton/arve"
   }
 }

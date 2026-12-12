@@ -1,17 +1,22 @@
 # ARVE
 
-**Advertise Robot Video Editor.** A free editor for [AdvertiseRobot.com](https://advertiserobot.com) members.
-Open Claude Code in any folder and type:
+**Advertise Robot Video Editor.** A free editor for [AdvertiseRobot.com](https://advertiserobot.com) members. You use it from inside a coding chat: Claude Code, the Codex app, or Grok. Make an empty folder named `ARVE` on your Desktop, open that folder in the app, and paste:
 
 ```text
-setup https://github.com/Transformaiton/arve
+Set up ARVE from https://github.com/Transformaiton/arve in this folder
 ```
 
-That clones this repository, asks where to save your videos, installs the tools, and opens the dashboard. Later, say `update ARVE` or press **Update to latest** at the top of the dashboard.
+That fills the folder you already opened, installs the tools (about 2 GB the first time), and opens the editor. Your videos go in a folder called `ARVE` inside Videos. Later, say `update ARVE` or press **Update to latest**.
 
-Optional, if you install Claude Code plugins: `/plugin marketplace add Transformaiton/arve` then install the `arve` plugin from that marketplace. The one line above is enough once the plugin is available. Codex and the Grok CLI follow the same `skills/setup/SKILL.md` when this folder is open.
+Pick the app you already have. Each guide is written for someone who usually only uses chat:
 
-The Windows installer is optional. It is not required to make or edit a video.
+- [Codex desktop app](docs/INSTALL-CODEX.md) (Projects, then Create project, then add the folder)
+- [Claude Code](docs/INSTALL-CLAUDE-CODE.md)
+- [Grok](docs/INSTALL-GROK.md)
+
+Use the strongest full model in that app, not a light or mini one. You do not install a second AI tool. A Windows installer is coming later. It is not how you set ARVE up today.
+
+Optional, if you install Claude Code plugins: `/plugin marketplace add Transformaiton/arve` then install the `arve` plugin. The one line above is enough without the plugin. Codex reads `.agents/skills`. Grok reads `.grok/skills` and `skills/`.
 
 Arve walks you through importing a video and making an edit. Copyright for the engine stays in [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -68,12 +73,7 @@ desktop app, the in-app chat, and packaging.
 
 ## Using it with an AI agent as well
 
-The desktop app has its own chat (Ask Arve). You can still open this folder in Claude Code, Codex or another agent.
-Tell it:
-
-```text
-setup https://github.com/Transformaiton/arve
-```
+The desktop app has its own chat (Ask Arve). The usual way in is still the folder you opened in Claude Code, Codex, or Grok. The setup line is at the top of this page. If the review page cannot find a command-line tool, it says **Tell your agent: apply my notes** and saves the request in the project. Say that in the same chat. Do not install a second AI tool.
 
 ## How to use it
 

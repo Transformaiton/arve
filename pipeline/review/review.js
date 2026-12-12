@@ -6,7 +6,7 @@
 // saved through the local server into projects/<name>/review.json, where `npm run review <name>` reads them.
 import {buildTimeline, buildFootageTimeline} from '/pipeline/timeline.js';
 import {sectionsOf, lanesOf, within, touching, referenceOf, sectionAt, secs} from '/pipeline/sections.js';
-import {aiCanEdit, aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
+import {aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
 
 await loadAiName();
 const remakeButton = document.getElementById('remake');
@@ -324,7 +324,11 @@ async function review(name) {
   }
   async function applyMark(id) {
     state.applying.add(id); drawMarks();
-    try { const r = await send('POST', `${api}review/marks/${id}/apply`); toast(`${aiName()} is changing ${r.section}. Keep reviewing: other parts can change at the same time.`); await refresh(); }
+    try {
+      const r = await send('POST', `${api}review/marks/${id}/apply`);
+      toast(r.queued ? CLI_ONLY : `${aiName()} is changing ${r.section}. Keep reviewing: other parts can change at the same time.`);
+      await refresh();
+    }
     catch (error) { toast(error.message, true); }
     finally { state.applying.delete(id); drawMarks(); }
   }
@@ -492,13 +496,13 @@ async function review(name) {
     if (was && !run.running) toast(run.code === 0 ? 'New version ready' : `${aiName()} stopped before finishing`, run.code !== 0);
   }
   remake.addEventListener('click', async () => {
-    if (!aiCanEdit()) { showApply('Editing needs a CLI tool', CLI_ONLY, '', true); return; }
     remake.disabled = true;
     try {
       const r = await fetch(api + 'apply', {method: 'POST'}), out = await r.json().catch(() => ({}));
-      if (r.status === 501) {
-        let copied = true; try { if (out.prompt) await navigator.clipboard.writeText(out.prompt); else copied = false; } catch { copied = false; }
-        showApply(out.error || `${aiName()} is not available here`, copied ? 'Copied the request, so you can paste it into the CLI.' : (out.prompt || ''), '', true);
+      if (out.apply?.queued || out.queued) {
+        showApply(CLI_ONLY, 'Saved in this project. In the chat where you set up ARVE, say: apply my notes', '', true);
+      } else if (r.status === 501) {
+        showApply(CLI_ONLY, 'Saved for the chat where you set up ARVE. Say: apply my notes', '', true);
       } else if (!r.ok) toast(out.error || 'Could not start', true);
       else { dismissed = null; toast(`${aiName()} is applying your notes…`); }
     } catch (error) { toast(error.message, true); }

@@ -5,7 +5,7 @@ let name = 'your AI';
 let canEdit = false;
 let ready;
 
-export const CLI_ONLY = 'Editing needs a CLI tool. An API key can chat in Ask Arve, and it cannot change the project. Connect Claude Code, the Codex CLI, or the Grok CLI in Settings.';
+export const CLI_ONLY = 'Tell your agent: apply my notes';
 
 export function aiName() {
   return name;
@@ -20,7 +20,8 @@ export function loadAiName() {
     .then(response => response.ok ? response.json() : null)
     .then(data => {
       const provider = data?.providers?.find(item => item.id === data?.settings?.provider);
-      if (provider?.kind === 'cli' && provider.label) { name = provider.label; canEdit = true; }
+      if (data?.edit?.mode === 'cli' && provider?.kind === 'cli' && provider.label) { name = provider.label; canEdit = true; }
+      else if (data?.edit?.mode === 'queue' || data?.settings?.agent) { name = 'your agent'; canEdit = true; }
     })
     .catch(() => {});
   return ready;

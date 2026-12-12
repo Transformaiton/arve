@@ -1,12 +1,13 @@
 ---
 name: arve-update
-description: Update an ARVE checkout from GitHub. Triggers on "update ARVE", "/arve-update", "update to latest", and "get the latest ARVE". Runs git pull of main, Git LFS, npm install, and setup only when the tool files changed. Does not delete the user's videos folder.
+description: Update an ARVE checkout from GitHub. Triggers on "update ARVE", "/arve-update", "update to latest", and "get the latest ARVE" in Claude Code, Codex, and Grok. Runs git pull of main, Git LFS, npm install, and setup only when the tool files changed. Does not delete the user's videos folder.
+when-to-use: update ARVE, update to latest, get the latest ARVE
 allowed-tools: Bash, Read
 ---
 
 # Update ARVE
 
-Use this when the user says "update ARVE" or "/arve-update". The folder must be the ARVE checkout (it has `pipeline/update.mjs`). If they are not in it, `cd` to `~/ARVE` or `%USERPROFILE%\ARVE`, or wherever `settings/user.json` lives next to `pipeline/`.
+Use this when the user says "update ARVE", "update to latest", or "/arve-update", in Claude Code, Codex, or Grok. The folder must be the ARVE checkout (it has `pipeline/update.mjs`). If they are not in it, use the folder they already opened. Do not clone a second copy to `~/ARVE`.
 
 From that folder run:
 

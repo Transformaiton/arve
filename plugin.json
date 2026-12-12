@@ -1,7 +1,7 @@
 {
   "name": "arve",
   "version": "0.1.0",
-  "description": "ARVE, the Advertise Robot Video Editor. In Claude Code type: setup https://github.com/Transformaiton/arve",
+  "description": "ARVE, the Advertise Robot Video Editor. In Claude Code, Codex, or Grok, open a folder and type: Set up ARVE from https://github.com/Transformaiton/arve in this folder",
   "author": {
     "name": "AdvertiseRobot",
     "url": "https://advertiserobot.com"

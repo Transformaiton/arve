@@ -6,6 +6,7 @@ import {root} from '../../pipeline/tools.mjs';
 import {applyRuntimePath, bundledBinaries} from '../runtime/binaries.mjs';
 import {HIGGSFIELD_MODELS, generationRequest, probeHiggsfield} from '../engines/higgsfield.mjs';
 import {commandExists} from '../providers/cli.mjs';
+import {QUEUE_MESSAGE} from '../providers/edit.mjs';
 import {allProviders, completeWith, describeProvider, findProvider, probeProvider} from '../providers/index.mjs';
 import {publicSettings, readSettings, writeSettings} from '../providers/store.mjs';
 import {setupState, startSetup} from './setup-job.mjs';
@@ -63,9 +64,12 @@ export async function handleArveApi(req, res, path) {
   try {
     if (req.method === 'GET' && path === '/api/arve/bootstrap') {
       const settings = readSettings();
+      const selected = findProvider(settings.provider);
+      const cliReady = Boolean(selected && selected.kind === 'cli' && commandExists(selected.command()));
       return send(res, 200, {
         product: {...product, version: pkg.version},
         settings: publicSettings(settings),
+        edit: {mode: cliReady ? 'cli' : 'queue', message: QUEUE_MESSAGE},
         providers: allProviders().map(provider => describeProvider(provider, settings)),
         higgsfield: {models: HIGGSFIELD_MODELS, ...publicSettings(settings).higgsfield},
         tools: tools(),
