@@ -58,22 +58,11 @@ desktop app, the in-app chat, and packaging.
 
 ![100 looks from one take: effects, themes, filters, captions, text, 3D, charts, app UI, transitions and finished reels](gallery/showcase/showcase-16x9.jpg)
 
-<table>
-<tr>
-<td><a href="gallery/reels/arve-edited-this-video-modern.mp4"><img src="docs/readme/themes/modern.jpg" alt="Meet the editor, modern theme" width="200"></a></td>
-<td><a href="gallery/reels/arve-effects-showcase.mp4"><img src="docs/readme/themes/futuristic.jpg" alt="Effects from the library" width="200"></a></td>
-<td><a href="gallery/reels/arve-howto.mp4"><img src="docs/readme/walkthrough-talking-head.jpg" alt="A how-to cut on his own audio" width="200"></a></td>
-</tr>
-<tr>
-<td><a href="gallery/reels/arve-edited-this-video-modern.mp4">Meet the editor</a></td>
-<td><a href="gallery/reels/arve-effects-showcase.mp4">Effects from the library</a></td>
-<td><a href="gallery/reels/arve-howto.mp4">A how-to, on his own audio</a></td>
-</tr>
-</table>
+A showcase reel will be added later. The picture above is a contact sheet of editing styles.
 
 ## Using it with an AI agent as well
 
-The desktop app has its own chat (Ask Arve). The usual way in is still the folder you opened in Claude Code, Codex, or Grok. The setup line is at the top of this page. If the review page cannot find a command-line tool, it says **Tell your agent: apply my notes** and saves the request in the project. Say that in the same chat. Do not install a second AI tool.
+The desktop app has its own chat (Alo). The usual way in is still the folder you opened in Claude Code, Codex, or Grok. The setup line is at the top of this page. If the review page cannot find a command-line tool, it says **Tell your agent: apply my notes** and saves the request in the project. Say that in the same chat. Do not install a second AI tool.
 
 ## How to use it
 
@@ -193,7 +182,7 @@ Browse it all playing live on the dashboard.
 
 ```text
 .  (this repository, the ARVE app)
-├── NOTICE               Upstream credit (contentskills by Blotato) and the AGPL terms
+├── NOTICE               Copyright and the AGPL terms
 ├── AGENTS.md            Instructions for every coding agent. CLAUDE.md and GEMINI.md just import it.
 ├── arve/                The ARVE product: desktop app, branding, AI providers, Higgsfield, onboarding
 │   ├── desktop/           Electron main process (window, updater, no terminal)
@@ -210,7 +199,7 @@ Browse it all playing live on the dashboard.
 │   ├── generate/          Optional paid AI footage through kie.ai
 │   ├── personal-brand-os/ Weekly 7-day brand system, custom carousel styles + PNG renderer, and live 3-tab Brand Studio (`npm run studio`)
 │   └── content-coach/, brand-brief/, post-writer/, post-grader/,
-│       viral-hooks/, repurpose/, post-scheduler/    Writing and posting (posting goes through Blotato)
+│       viral-hooks/, repurpose/, post-scheduler/    Writing and posting
 ├── pipeline/            The engine (Node and Python): cut, transcribe, find faces, voice, render,
 │   │                    combine, check, patch one section, undo. Every npm run command lives here.
 │   ├── storyboard/        The storyboard page you approve before anything renders
@@ -251,11 +240,7 @@ Created on your computer, never committed:
 
 ## Credits and licence
 
-ARVE is maintained by [AdvertiseRobot](https://advertiserobot.com) (Royal Dean, [Transformaiton](https://transformaiton.com))
-and is free for AdvertiseRobot.com members. The source is public.
-
-The video engine, themes, skills and pipeline are **contentskills by Blotato**:
-https://github.com/blotato/contentskills
+ARVE is maintained by [Transformaiton](https://transformaiton.net) (Royal Dean) and is free for AdvertiseRobot.com members. The source is public.
 
 The code is licensed under the GNU Affero General Public License, version 3 only (`AGPL-3.0-only`); see [LICENSE](LICENSE)
 and [NOTICE](NOTICE). Fonts, models, Electron and the bundled FFmpeg binaries keep their own licences

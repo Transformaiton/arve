@@ -23,8 +23,8 @@ const WIN = process.platform === 'win32';
 // use the x64 Python there (Windows runs it through its built-in emulation). Everywhere else: the machine's own Python.
 const WIN_ARM = WIN && [process.arch, process.env.PROCESSOR_ARCHITECTURE, process.env.PROCESSOR_ARCHITEW6432].some(a => /arm64/i.test(a ?? ''));
 const PYTHON = WIN_ARM ? 'cpython-3.13-windows-x86_64-none' : '3.13';
-const run = (command, args) => { if (spawnSync(command, args, {stdio: 'inherit', shell: WIN && command === 'npx'}).status !== 0) throw Error(`${command} ${args[0]} failed`); };
-const has = command => spawnSync(WIN ? 'where' : 'which', [command]).status === 0;
+const run = (command, args) => { if (spawnSync(command, args, {windowsHide: true, stdio: 'inherit', shell: WIN && command === 'npx'}).status !== 0) throw Error(`${command} ${args[0]} failed`); };
+const has = command => spawnSync(WIN ? 'where' : 'which', [command], {windowsHide: true}).status === 0;
 const sha256 = async file => { const hash = createHash('sha256'); await pipeline(createReadStream(file), hash); return hash.digest('hex'); };
 
 // The repository keeps its videos and sounds in Git LFS. A clone made without git-lfs installed gets a three-line text
@@ -40,12 +40,12 @@ function placeholder(file) {
   } catch { return null; }
 }
 async function media() {
-  const git = (...args) => spawnSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: 1 << 26});
+  const git = (...args) => spawnSync('git', args, {windowsHide: true, cwd: root, encoding: 'utf8', maxBuffer: 1 << 26});
   const listed = git('ls-files', '-z');
   if (listed.status !== 0) return;                                             // not a git clone (a downloaded zip has the same placeholders, but no commit to ask for)
   const all = listed.stdout.split('\0').filter(f => MEDIA.test(f));
   const missing = all.map(f => ({file: f, oid: placeholder(join(root, f))})).filter(m => m.oid);
-  const lfs = spawnSync('git', ['lfs', 'version']).status === 0;
+  const lfs = spawnSync('git', ['lfs', 'version'], {windowsHide: true}).status === 0;
   // Without git-lfs, git would list every fetched file as changed: tell it to leave them alone. With git-lfs they are ordinary again.
   const settle = () => { for (let i = 0; i < all.length; i += 40) git('update-index', lfs ? '--no-skip-worktree' : '--skip-worktree', '--', ...all.slice(i, i + 40)); };
   if (!missing.length) { settle(); console.log('✓ example and gallery videos'); return; }
@@ -88,7 +88,7 @@ function venv(name, python, requirements, probe) {
 /** Smart App Control on Windows 11: 1 = on (it blocks code Windows cannot verify, which the Python uv installs is), 2 = evaluating, 0 = off, null = not Windows or unknown. */
 function smartAppControl() {
   if (!WIN) return null;
-  const found = /VerifiedAndReputablePolicyState\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(spawnSync('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy', '/v', 'VerifiedAndReputablePolicyState'], {encoding: 'utf8'}).stdout ?? '');
+  const found = /VerifiedAndReputablePolicyState\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(spawnSync('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy', '/v', 'VerifiedAndReputablePolicyState'], {windowsHide: true, encoding: 'utf8'}).stdout ?? '');
   return found ? parseInt(found[1], 16) : null;
 }
 

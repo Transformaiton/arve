@@ -7,14 +7,14 @@ import {pathToFileURL} from 'node:url';
 import {root} from './tools.mjs';
 import {linkProjectsDir, setupStampMatches, writeSetupStamp} from './projects-dir.mjs';
 
-const git = (args, extra = {}) => spawnSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer: 8 << 20, ...extra});
+const git = (args, extra = {}) => spawnSync('git', args, {windowsHide: true, cwd: root, encoding: 'utf8', maxBuffer: 8 << 20, ...extra});
 
 export function gitAvailable() {
   return git(['rev-parse', '--is-inside-work-tree']).stdout.trim() === 'true';
 }
 
 function lfsAvailable() {
-  return spawnSync('git', ['lfs', 'version'], {cwd: root, encoding: 'utf8'}).status === 0;
+  return spawnSync('git', ['lfs', 'version'], {windowsHide: true, cwd: root, encoding: 'utf8'}).status === 0;
 }
 
 /** What origin/main has that this checkout does not. Fetches first. */
@@ -35,7 +35,7 @@ export function checkUpdate() {
 }
 
 function run(command, args) {
-  const result = spawnSync(command, args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' && (command === 'npm' || command === 'npm.cmd')});
+  const result = spawnSync(command, args, {windowsHide: true, cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' && (command === 'npm' || command === 'npm.cmd')});
   const text = `${result.stdout || ''}${result.stderr || ''}`.trim();
   if (result.status !== 0) throw new Error(text.split('\n').slice(-8).join('\n').slice(0, 1200) || `${command} failed`);
   return text;
@@ -88,7 +88,7 @@ export function applyUpdate() {
 function relaunch() {
   const port = process.env.ARVE_UPDATE_PORT || '4600';
   const pid = process.env.ARVE_DASHBOARD_PID || '';
-  const child = spawn(process.execPath, ['pipeline/relaunch.mjs', port, pid], {cwd: root, detached: true, stdio: 'ignore'});
+  const child = spawn(process.execPath, ['pipeline/relaunch.mjs', port, pid], {windowsHide: true, cwd: root, detached: true, stdio: 'ignore'});
   child.unref();
 }
 

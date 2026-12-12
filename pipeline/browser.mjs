@@ -14,7 +14,7 @@ import {browserBinary} from './tools.mjs';
 export async function openDraft(project, {width, height, scale = 1, cut = 'all', transparent = false}) {
   const {server, port} = await start(0);
   const profile = mkdtempSync(join(tmpdir(), 'faceless-chrome-'));
-  const chrome = spawn(browserBinary(), ['--headless', '--remote-debugging-port=0', '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run', `--user-data-dir=${profile}`, 'about:blank'], {stdio: ['ignore', 'ignore', 'pipe']});
+  const chrome = spawn(browserBinary(), ['--headless', '--remote-debugging-port=0', '--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run', `--user-data-dir=${profile}`, 'about:blank'], {windowsHide: true, stdio: ['ignore', 'ignore', 'pipe']});
   const close = async () => {
     server.close(); server.closeAllConnections?.();      // do not wait for the browser's idle connections to time out
     chrome.kill(); await new Promise(r => chrome.exitCode === null ? chrome.once('exit', r) : r());

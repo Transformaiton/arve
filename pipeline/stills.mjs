@@ -28,7 +28,7 @@ try {
     }
     const sheet = join(dir, `${String(n + 1).padStart(2, '0')}-${shot.id}.jpg`);
     const stack = files.length > 1 ? ['-filter_complex', `hstack=inputs=${files.length}`] : [];
-    if (spawnSync('ffmpeg', ['-v', 'error', '-y', ...files.flatMap(f => ['-i', f]), ...stack, sheet], {stdio: 'inherit'}).status !== 0) throw Error('Could not write ' + sheet);
+    if (spawnSync('ffmpeg', ['-v', 'error', '-y', ...files.flatMap(f => ['-i', f]), ...stack, sheet], {windowsHide: true, stdio: 'inherit'}).status !== 0) throw Error('Could not write ' + sheet);
     for (const file of files) rmSync(file);
     console.log(`  ${sheet.slice(root.length)}   ${shot.candidates.map((c, i) => `${'ABCDEFGH'[i]}=${describe(c)} (${c.status ?? 'draft'})`).join('   ')}`);
   }

@@ -8,5 +8,5 @@ import {effectsPython, root} from './tools.mjs';
 
 const [script, ...args] = process.argv.slice(2);
 if (!script) { console.error('Usage: node pipeline/py.mjs <script.py> [arguments…]'); process.exit(2); }
-const r = spawnSync(effectsPython(), [join(root, script), ...args], {stdio: 'inherit'});
+const r = spawnSync(effectsPython(), [join(root, script), ...args], {windowsHide: true, stdio: 'inherit'});
 process.exit(r.status ?? 1);

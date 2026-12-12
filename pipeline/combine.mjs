@@ -29,7 +29,7 @@ import {requireApproval} from './approve.mjs';
 import {lockProject} from './lock.mjs';
 import {readManifest, writeManifest, remember, withRangeFrom} from './segments.mjs';
 
-const run = (command, argv, what) => { if (spawnSync(command, argv, {stdio: 'inherit'}).status !== 0) throw Error(what + ' failed.'); };
+const run = (command, argv, what) => { if (spawnSync(command, argv, {windowsHide: true, stdio: 'inherit'}).status !== 0) throw Error(what + ' failed.'); };
 const since = t0 => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
 const timed = (label, work) => { const t = performance.now(), result = work(); console.log(`${label[0].toUpperCase() + label.slice(1)}: ${since(t)}`); return result; };
 const DEFAULT_JOBS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_JOBS) || 4));
@@ -197,7 +197,7 @@ export async function combineFootage(project, storyboard, scale, {only = null, s
       const t = performance.now(), workers = Math.min(COMPOSITORS, todo.length), share = Math.ceil(todo.length / workers), layers = layersFor(wanted);
       const files = Array.from({length: workers}, (_, n) => planFile({...layers, n, chunks: todo.slice(n * share, (n + 1) * share).map(c => ({first: c.first, end: c.end, file: c.file}))}));
       try {
-        const codes = await Promise.all(files.map(file => new Promise(done => spawn(effectsPython(), [join(root, 'pipeline/composite.py'), file], {stdio: 'inherit'}).on('exit', done).on('error', () => done(1)))));
+        const codes = await Promise.all(files.map(file => new Promise(done => spawn(effectsPython(), [join(root, 'pipeline/composite.py'), file], {windowsHide: true, stdio: 'inherit'}).on('exit', done).on('error', () => done(1)))));
         if (codes.some(code => code !== 0)) throw Error('Compositing failed.');
       } finally { for (const file of files) rmSync(file, {force: true}); }
       console.log(`Compositing: made ${todo.length} of ${list.length} half-second chunks (${list.length - todo.length} reused) in ${since(t)}`);
@@ -348,7 +348,7 @@ export async function combine(project, {all = false, partial = false, scale = .5
     const counts = await drawFrames({wanted, keys, store, noCache, jobs, open: () => openDraft(project, {width, height, scale, cut: all ? 'all' : 'usable'}),
       shoot: async (draft, frame) => { await draft.evaluate(`window.draft.seek(${frame / fps})`); return {'': await draft.screenshot()}; }});
     let picture = join(outDir, `.picture-${tag}.mp4`); scratch.push(picture);
-    const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', picture], {stdio: ['pipe', 'inherit', 'inherit']});
+    const ffmpeg = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', picture], {windowsHide: true, stdio: ['pipe', 'inherit', 'inherit']});
     const encoded = new Promise((ok, bad) => ffmpeg.on('exit', code => code === 0 ? ok() : bad(Error('FFmpeg failed with code ' + code))));
     for (const frame of wanted) if (!ffmpeg.stdin.write(readFileSync(store.path(keys[frame])))) await new Promise(r => ffmpeg.stdin.once('drain', r));
     ffmpeg.stdin.end(); await encoded;

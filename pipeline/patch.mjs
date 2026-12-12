@@ -30,7 +30,7 @@ try {
   const state = s => setJob(project, jobId, {state: s, pid: process.pid, ...(marks.length ? {marks} : {}), ...(value('--label') ? {label: value('--label')} : {})});
   state('rendering');
   console.log('— Check storyboard');
-  if (spawnSync(process.execPath, [join(root, 'pipeline', 'check.mjs'), project], {stdio: ['inherit', 'ignore', 'inherit']}).status !== 0) throw Error('Stopped at: Check storyboard');
+  if (spawnSync(process.execPath, [join(root, 'pipeline', 'check.mjs'), project], {windowsHide: true, stdio: ['inherit', 'ignore', 'inherit']}).status !== 0) throw Error('Stopped at: Check storyboard');
   const result = await combineFootage(project, storyboard, 1, {patch: {section, label: value('--label'), onState: state}, noCache: args.includes('--no-cache'), jobs: Number(value('--jobs')) || undefined});
   setJob(project, jobId, {state: 'done', pid: null, history: result.history, finished: Date.now()});
   console.log('\nThe rest of the video was not re-made. The quality check of the whole video runs when it is finished (npm run make, or "Finish video").');

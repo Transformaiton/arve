@@ -30,22 +30,23 @@
 // Everything that writes checks the request came from a page of this server, and project names are plain folder names.
 import {createServer} from 'node:http';
 import {execFile, spawn} from 'node:child_process';
-import {createReadStream, statSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, appendFileSync, copyFileSync, rmSync} from 'node:fs';
+import {createReadStream, statSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, appendFileSync, copyFileSync, rmSync, watch} from 'node:fs';
 import {dirname, extname, join, normalize, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {linkProjectsDir} from '../pipeline/projects-dir.mjs';
+import {linkProjectsDir, projectsDir} from '../pipeline/projects-dir.mjs';
 import {readReview, writeReview, addMark, updateMark, removeMark, saveShot} from '../pipeline/review-store.mjs';
 import {busy, history, readJobs, setJob} from '../pipeline/segments.mjs';
 import {onCurrentTimeline, trimRounds} from '../pipeline/trim.mjs';
 import {readStoryboard, readProjectJson} from '../pipeline/check.mjs';
 import {sectionsOf} from '../pipeline/sections.js';
-import {approvalStatus, approve} from '../pipeline/approve.mjs';
+import {approvalStatus, approve} from '../pipeline/approve.mjs'; // sign-off before a render
 import {readSettingsSafe} from '../pipeline/settings.mjs';
 import {themeFile} from '../pipeline/tools.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
 import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product shell injected into every page
 import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
 import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, or a note the open agent applies
+import {beginImport, importJob, listFinished, looseVideos, setTheme} from '../pipeline/import-video.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style', 'arve'];   // ARVE: logo, shell and credits assets
@@ -87,7 +88,7 @@ async function thumbnails(project, file, times) {
     const target = join(dir, job.name), result = error => done({t: job.t, url: error ? null : `/projects/${project}/thumbnails/${job.name}?v=${Math.round(made)}`});
     try { if (statSync(target).mtimeMs >= made) return result(); } catch {}
     const tmp = join(dir, `.${job.name}.${process.pid}.jpg`);          // dotfiles are never served, so a half-written still is never shown
-    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(job.t), '-i', video, '-frames:v', '1', '-vf', 'scale=216:-2', '-q:v', '5', tmp], {timeout: 20000}, error => {
+    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(job.t), '-i', video, '-frames:v', '1', '-vf', 'scale=216:-2', '-q:v', '5', tmp], {timeout: 20000, windowsHide: true}, error => {
       if (!error) try { renameSync(tmp, target); } catch (failed) { error = failed; }
       result(error);
     });
@@ -120,7 +121,7 @@ function startMake(project, scale) {
   mkdirSync(join(root, 'projects', project, 'out'), {recursive: true});
   writeFileSync(log, `# node pipeline/make.mjs ${project} --scale ${scale}   (${new Date().toISOString()}, from the storyboard page)\n`);
   const run = {started: Date.now(), scale, lines: []};
-  const child = spawn(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', String(scale)], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+  const child = spawn(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', String(scale)], {cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
   const take = chunk => {
     const text = String(chunk); appendFileSync(log, text);
     // progress bars rewrite one line with \r: keep only the latest state of such a line
@@ -169,7 +170,7 @@ function launchTrim(project, run) {
   mkdirSync(out, {recursive: true});
   writeFileSync(log, `# node pipeline/trim.mjs ${project} --cut ${run.spec}${Number.isInteger(run.round) ? ` --round ${run.round}` : ''}   (${new Date().toISOString()}, from the review page; no re-make)\n`);
   run.state = 'running'; run.started = Date.now();
-  const child = spawn(process.execPath, [join(root, 'pipeline/trim.mjs'), project, '--cut', run.spec, ...(Number.isInteger(run.round) ? ['--round', String(run.round)] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+  const child = spawn(process.execPath, [join(root, 'pipeline/trim.mjs'), project, '--cut', run.spec, ...(Number.isInteger(run.round) ? ['--round', String(run.round)] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
   for (const sid of run.sections) setJob(project, sid, {state: 'trimming', note: `cut ${run.spec}`, step: null, pid: child.pid, started: Date.now(), error: null, marks: []});
   const take = chunk => {
     const text = String(chunk); appendFileSync(log, text);
@@ -245,7 +246,7 @@ function startUndo(project, id) {
   const entry = history(project).find(e => e.id === id);
   if (!entry) throw Error(`No history entry ${id}.`);
   if (busy(project, entry.section)) throw Error(`Section ${entry.section} is being worked on right now.`);
-  const child = spawn(process.execPath, [join(root, 'pipeline/undo.mjs'), project, id], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+  const child = spawn(process.execPath, [join(root, 'pipeline/undo.mjs'), project, id], {cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
   setJob(project, entry.section, {state: 'rendering', note: `undo: ${entry.label}`, pid: child.pid, started: Date.now(), error: null, marks: []});
   const log = join(root, 'projects', project, 'out', 'jobs', `${entry.section}.log`);
   writeFileSync(log, `# npm run undo ${project} ${id}\n`);
@@ -322,8 +323,107 @@ function finish(project, file = 'cut.mp4') {
   return record;
 }
 
+const seenLoose = new Set();
+function watchLibrary() {
+  const dir = projectsDir();
+  try { mkdirSync(dir, {recursive: true}); } catch { /* the folder is created on import */ }
+  const take = name => {
+    if (!name || !/\.(mp4|mov|m4v|webm|mkv)$/i.test(name)) return;
+    const file = join(dir, name);
+    if (seenLoose.has(file) || !existsSync(file)) return;
+    seenLoose.add(file);
+    try { beginImport(file, name, 'modern', {consume: true}); } catch (error) { console.error('import dropped file:', error.message); }
+  };
+  try { watch(dir, {persistent: false}, (_event, name) => take(name)); } catch (error) { console.error('library watch:', error.message); }
+}
+
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > limit) { reject(new Error('That video is too large (limit 500 MB).')); req.destroy(); return; }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 function api(req, res, path) {
-  if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', upstream: 'contentskills', root});      // ARVE: link.mjs still matches on root
+  if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});
+  if (path === '/api/library' && req.method === 'GET') {
+    const dir = join(root, 'projects');
+    const names = existsSync(dir) ? readdirSync(dir).filter(n => /^[a-z0-9-]+$/.test(n)) : [];
+    const videos = names.map(name => {
+      let title = name, state = 'imported', theme = null;
+      try {
+        const story = JSON.parse(readFileSync(join(dir, name, 'storyboard.json'), 'utf8'));
+        title = story.title || name; theme = story.theme || null; state = 'ready';
+      } catch { /* still preparing */ }
+      const job = importJob(name);
+      if (job) state = job.state;
+      try {
+        const saved = JSON.parse(readFileSync(join(dir, name, 'import.json'), 'utf8'));
+        if (!job && saved.state) state = saved.state;
+        if (saved.error) title = saved.title || title;
+      } catch { /* no import record */ }
+      const source = join(dir, name, 'footage.mp4');
+      return {name, title, state, theme, error: job?.error || null, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json'))};
+    }).filter(video => existsSync(join(dir, video.name, 'source.mp4')) || existsSync(join(dir, video.name, 'storyboard.json')));
+    return sendJson(res, 200, {videos, finished: listFinished()});
+  }
+  if (path === '/api/import' && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const headerName = String(req.headers['x-filename'] || 'video.mp4');
+    return readRaw(req, 500 * 1024 * 1024).then(buffer => {
+      const tmp = join(root, 'projects', `.upload-${Date.now()}.mp4`);
+      mkdirSync(join(root, 'projects'), {recursive: true});
+      writeFileSync(tmp, buffer);
+      const job = beginImport(tmp, headerName, String(req.headers['x-theme'] || 'modern'));
+      rmSync(tmp, {force: true});
+      sendJson(res, 202, job);
+    }).catch(error => sendJson(res, 400, {error: error.message}));
+  }
+  if (path === '/api/import/path' && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    return body(req, res, 4000, ({path: file, theme} = {}) => {
+      if (!file || !existsSync(file)) return sendJson(res, 400, {error: 'That file is not on this computer.'});
+      sendJson(res, 202, beginImport(file, file.split(/[/\\]/).pop(), theme || 'modern'));
+    });
+  }
+  const importing = /^\/api\/import\/([a-z0-9-]+)$/.exec(path);
+  if (importing && req.method === 'GET') {
+    const project = importing[1];
+    const job = importJob(project);
+    if (job) return sendJson(res, 200, job);
+    try { return sendJson(res, 200, JSON.parse(readFileSync(join(root, 'projects', project, 'import.json'), 'utf8'))); }
+    catch { return sendJson(res, 404, {error: 'No import with that name.'}); }
+  }
+  const themePath = /^\/api\/projects\/([a-z0-9-]+)\/theme$/.exec(path);
+  if (themePath && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    return body(req, res, 2000, ({theme} = {}) => {
+      if (!/^[a-z0-9-]+$/.test(theme || '')) return sendJson(res, 400, {error: 'Pick a style.'});
+      sendJson(res, 200, setTheme(themePath[1], theme));
+    });
+  }
+  const renderPath = /^\/api\/projects\/([a-z0-9-]+)\/render$/.exec(path);
+  if (renderPath && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const project = renderPath[1];
+    try { approve(project, 'import page'); }
+    catch (error) { return sendJson(res, 400, {error: error.message}); }
+    const child = spawn(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', '1'], {cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
+    const log = join(root, 'projects', project, 'out', 'make.log');
+    mkdirSync(join(root, 'projects', project, 'out'), {recursive: true});
+    writeFileSync(log, '');
+    child.stdout.on('data', chunk => appendFileSync(log, chunk));
+    child.stderr.on('data', chunk => appendFileSync(log, chunk));
+    return sendJson(res, 202, {project, state: 'rendering'});
+  }
+  if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});
   if (path.startsWith('/api/arve')) return handleArveApi(req, res, path);      // ARVE: product API, kept out of the upstream routes
   const fin = /^\/api\/projects\/([a-z0-9-]+)\/final$/.exec(path);
   if (fin) {
@@ -494,6 +594,8 @@ function handle(req, res) {
 /** Start the server. Port 0 picks a free port. Resolves with {server, port}. */
 export function start(port = 4600) {
   try { const linked = linkProjectsDir(); if (linked.warning) console.log(linked.warning); } catch (error) { console.error(error.message); }
+  watchLibrary();
+  for (const file of looseVideos()) { try { beginImport(file, file.split(/[/\\]/).pop(), 'modern', {consume: true}); } catch (error) { console.error(error.message); } }
   return new Promise((ok, bad) => {
     // one bad request (a broken settings file, an unreadable project) answers 500; it never stops the server
     const safe = (req, res) => { const fail = error => { console.error(`${req.method} ${req.url}: ${error.stack ?? error}`); if (!res.headersSent) sendJson(res, 500, {error: String(error.message ?? error)}); else res.end(); };

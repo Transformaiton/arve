@@ -18,7 +18,7 @@ const ASSETS = {
   'darwin-arm64': ['uv-aarch64-apple-darwin.tar.gz', 'uv'],
 };
 
-const has = command => spawnSync(process.platform === 'win32' ? 'where' : 'which', [command], {stdio: 'ignore'}).status === 0;
+const has = command => spawnSync(process.platform === 'win32' ? 'where' : 'which', [command], {windowsHide: true, stdio: 'ignore'}).status === 0;
 
 function findBinary(dir, name) {
   for (const entry of readdirSync(dir, {withFileTypes: true})) {
@@ -59,7 +59,7 @@ export async function ensureUv(env = process.env) {
     await pipeline(Readable.fromWeb(response.body), createWriteStream(archive));
     const extract = join(tmpdir(), `arve-uv-${version}`);
     mkdirSync(extract, {recursive: true});
-    const unpacked = spawnSync('tar', ['-xf', archive, '-C', extract], {stdio: 'inherit'});
+    const unpacked = spawnSync('tar', ['-xf', archive, '-C', extract], {windowsHide: true, stdio: 'inherit'});
     if (unpacked.status !== 0) throw new Error('Could not unpack the uv download. tar is required.');
     const found = findBinary(extract, bin);
     if (!found) throw new Error(`The uv archive did not contain ${bin}.`);

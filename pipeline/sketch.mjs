@@ -114,7 +114,7 @@ try {
   all.forEach((p, i) => { p.file = `${String(i + 1).padStart(2, '0')}-${p.name.replace(/[^\w.-]+/g, '_')}.jpg`; p.dst = join(panelsDir, p.file); });
   const manifest = join(raw, 'manifest.json');
   writeFileSync(manifest, JSON.stringify({panels: all.map(p => ({src: p.src, dst: p.dst, face: p.face, boxes: p.boxes, safe: true}))}));
-  const py = spawnSync(effectsPython(), [join(root, 'pipeline/sketch.py'), manifest], {stdio: 'inherit'});
+  const py = spawnSync(effectsPython(), [join(root, 'pipeline/sketch.py'), manifest], {windowsHide: true, stdio: 'inherit'});
   if (py.status !== 0) throw Error('Sketching the frames failed');
   const panelW = 250, html = join(out, 'storyboard.html');
   writeFileSync(html, page(project, storyboard, board, panelW));
@@ -122,8 +122,8 @@ try {
   const perRow = board.footage ? board.cols : board.cols, rowsCount = board.footage ? Math.ceil(all.length / board.cols) : board.rows.length;
   const pageW = 64 + perRow * (panelW + 14), pageH = 140 + rowsCount * (panelW * 16 / 9 + 125) + (board.footage ? 40 : board.rows.length * 40);
   const png = join(raw, 'page.png');
-  spawnSync(browserBinary(), ['--headless', '--hide-scrollbars', '--allow-file-access-from-files', `--window-size=${Math.ceil(pageW)},${Math.ceil(pageH)}`, `--screenshot=${png}`, pathToFileURL(html).href], {stdio: 'ignore'});
-  if (existsSync(png)) spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-q:v', '3', join(out, 'storyboard.jpg')], {stdio: 'inherit'});
+  spawnSync(browserBinary(), ['--headless', '--hide-scrollbars', '--allow-file-access-from-files', `--window-size=${Math.ceil(pageW)},${Math.ceil(pageH)}`, `--screenshot=${png}`, pathToFileURL(html).href], {windowsHide: true, stdio: 'ignore'});
+  if (existsSync(png)) spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', png, '-q:v', '3', join(out, 'storyboard.jpg')], {windowsHide: true, stdio: 'inherit'});
   rmSync(raw, {recursive: true, force: true});
   console.log(`Sketch: projects/${project}/out/sketch/storyboard.html  (${all.length} panels)${existsSync(join(out, 'storyboard.jpg')) ? `\n        projects/${project}/out/sketch/storyboard.jpg` : ''}`);
   console.log(board.footage ? `Change positions or pieces in storyboard.json and sketch again until it is right.`

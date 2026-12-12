@@ -22,7 +22,7 @@ try {
   if (project) await lockProject(project);     // one render of a project at a time (pipeline/lock.mjs)
   const step = (label, script) => {
     console.log(`\n— ${label}`);
-    if (spawnSync(process.execPath, [join(root, 'pipeline', script), project], {stdio: rest.section ? ['inherit', 'ignore', 'inherit'] : 'inherit'}).status !== 0) throw Error(`Stopped at: ${label}`);
+    if (spawnSync(process.execPath, [join(root, 'pipeline', script), project], {windowsHide: true, stdio: rest.section ? ['inherit', 'ignore', 'inherit'] : 'inherit'}).status !== 0) throw Error(`Stopped at: ${label}`);
   };
   // out/make-status.json tells the storyboard page that a full make is running or how it ended, wherever it was started
   // (the page's button or a terminal). qa: 'PASS' | 'FAIL' once the quality check has run.
@@ -38,7 +38,7 @@ try {
   if (existsSync(stale)) {
     const P = join(root, 'projects', project), theme = JSON.parse(readFileSync(join(P, 'storyboard.json'), 'utf8')).theme;
     console.log('\n— Prepare the trimmed footage');
-    if (spawnSync(process.execPath, [join(root, 'pipeline/footage.mjs'), project, join(P, 'edit/clean.mp4'), join(P, 'edit/words.json'), ...(theme ? ['--theme', theme] : [])], {stdio: 'inherit'}).status !== 0) throw Error('Stopped at: Prepare the trimmed footage');
+    if (spawnSync(process.execPath, [join(root, 'pipeline/footage.mjs'), project, join(P, 'edit/clean.mp4'), join(P, 'edit/words.json'), ...(theme ? ['--theme', theme] : [])], {windowsHide: true, stdio: 'inherit'}).status !== 0) throw Error('Stopped at: Prepare the trimmed footage');
     rmSync(stale);
   }
   step('Check storyboard', 'check.mjs');

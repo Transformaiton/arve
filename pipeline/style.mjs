@@ -61,11 +61,11 @@ function from(input, opts) {
   if (url && !existsSync(video)) {
     const cookies = opts.cookies || settings().style?.cookiesBrowser || '';   // --cookies <browser>, or the user's standing choice in settings (style.cookiesBrowser)
     const args = ['-q', '--no-warnings', '--no-playlist', '-f', 'mp4/best', '-o', join(dir, 'reel.%(ext)s'), ...(cookies ? ['--cookies-from-browser', cookies] : []), input];
-    const r = spawnSync('yt-dlp', args, {stdio: 'inherit'});
+    const r = spawnSync('yt-dlp', args, {windowsHide: true, stdio: 'inherit'});
     if (r.status !== 0 || !existsSync(video)) throw Error(`Could not download ${input}.${cookies ? '' : ' Instagram usually needs a login: ask the user, then add --cookies <their browser> (or set style.cookiesBrowser in settings/user.json).'} Or save the reel yourself and run: npm run style -- from <file> --name ${name}`);
   }
   if (!existsSync(video)) throw Error(`No such file: ${input}`);
-  const r = spawnSync(python, [join(root, 'pipeline/style.py'), video, dir], {encoding: 'utf8'});
+  const r = spawnSync(python, [join(root, 'pipeline/style.py'), video, dir], {windowsHide: true, encoding: 'utf8'});
   if (r.status !== 0) throw Error(r.stderr || 'style.py failed');
   const analysis = read(join(dir, 'analysis.json')), file = refFile(name);
   if (existsSync(file)) console.log(`Kept the existing style/references/${name}/style.json (delete it to start again); the measurements are in analysis.json.`);

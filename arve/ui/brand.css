@@ -14,7 +14,12 @@ a.brand .arve-word{grid-column:2;font:800 22px/1 "Dash Text",system-ui,sans-seri
 .arve-ask img{width:28px;height:28px;border-radius:9px}
 .arve-ask:hover{filter:brightness(1.05)}
 
-.arve-update{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;justify-content:center;gap:12px;align-items:center;padding:8px 16px;background:#241a55;border-bottom:1px solid var(--line,#33287a);color:var(--cream,#efeaff);font:600 14px/1.3 "Dash Text",system-ui,sans-serif}
+.arve-update{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;justify-content:center;gap:12px;align-items:center;padding:8px 16px;background:#241a55;border-bottom:1px solid #33287a;color:#fff !important;font:600 14px/1.3 "Dash Text",system-ui,sans-serif}
+.arve-update span,.arve-update #arve-git-update-text{color:#fff !important}
+.arve-tools{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+.arve-tools li{padding:8px 10px;border-radius:10px;background:var(--panel,#1a1340);font-size:13px}
+.arve-tools li.ok{color:#8dffc4}
+.arve-tools li.miss{color:#ffb4c8}
 .arve-update[hidden]{display:none}
 .arve-update button,.arve-btn{padding:7px 12px;border-radius:999px;border:0;background:var(--accent,#3dffa8);color:var(--accent-ink,#0c0820);font:700 13px/1 "Dash Text",system-ui,sans-serif}
 .arve-btn.ghost{background:transparent;color:var(--cream,#efeaff);border:1px solid var(--line,#33287a)}

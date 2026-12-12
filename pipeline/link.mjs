@@ -26,7 +26,7 @@ try {
   if (project && !existsSync(join(root, 'projects', project))) throw Error(`No project "${project}" in projects/.`);
   let port = await find();
   if (!port) {
-    spawn(process.execPath, [join(root, 'dashboard/serve.mjs')], {cwd: root, detached: true, stdio: 'ignore'}).unref();
+    spawn(process.execPath, [join(root, 'dashboard/serve.mjs')], {windowsHide: true, cwd: root, detached: true, stdio: 'ignore'}).unref();
     for (let tries = 0; tries < 40 && !port; tries++) { await new Promise(done => setTimeout(done, 250)); port = await find(); }
     if (!port) throw Error('The dashboard did not start. Run it to see why: npm run dashboard');
   }

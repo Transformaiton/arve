@@ -85,11 +85,17 @@ const cardText = (name, id, description, tag) => h('div', {class: 'body'},
 
 /** A looping clip: effects and transitions. */
 function effectCard(item, category = 'effects') {
-  const unready = h('div', {style: 'display:grid;place-items:center;height:100%;min-height:120px;color:var(--muted,#aaa);font:12px system-ui'}, 'Preview unavailable');
-  const video = item.src ? loopVideo(`${dir(category)}/${item.src}`) : null;
+  const skeleton = h('div', {class: 'skeleton', 'aria-hidden': 'true'});
+  const video = item.src ? h('video', {loop: true, muted: true, playsinline: true, preload: 'none'}) : null;
+  const media = h('div', {class: 'media'}, skeleton, video);
   const card = h('button', {class: 'card', style: `--ratio:${item.portrait ? '9/16' : '470/450'}`, onclick: () => openModal(category, item)},
-    h('div', {class: 'media'}, video ?? unready), cardText(item.name, item.id, item.description, item.group));
-  card.activate = () => video?.play().catch(() => {});
+    media, cardText(item.name, item.id, item.description, item.group));
+  card.activate = () => {
+    if (!video) return;
+    if (!video.getAttribute('src')) video.src = `${dir(category)}/${item.src}`;
+    skeleton.hidden = true;
+    video.play().catch(() => {});
+  };
   card.deactivate = () => video?.pause();
   return card;
 }
@@ -140,75 +146,76 @@ function voiceCard(item) {
     h('p', {}, item.note), h('blockquote', {}, item.script));
 }
 
-// ---------- sections ----------
-const sections = document.getElementById('sections'), nav = document.getElementById('nav');
-const state = {query: '', group: {}};
-const allCards = [];
+// ---------- one tab at a time, so the page does not build every preview at once ----------
+const sections = document.getElementById('sections');
+const tabs = document.getElementById('tabs');
+const chipBar = document.getElementById('chips');
+const state = {query: '', group: null, tab: catalogs[0]?.id};
+let currentCards = [];
 
-for (const catalog of catalogs) {
-  let sampleText = 'Five ways to make money';
-  const cards = catalog.items.map(item => {
-    const card = {effects: () => effectCard(item), transitions: () => effectCard(item, 'transitions'), moments: () => effectCard(item, 'moments'), captions: () => captionCard(item), voiceover: () => voiceCard(item),
-      fonts: () => fontCard(item, () => sampleText)}[catalog.id]?.() ?? pieceCard(catalog.id, item);
-    const style = catalog.id === 'captions' ? captionStyles.find(s => s.id === item.id) : null;
-    card.dataset.group = item.group;
-    card.dataset.search = [item.id, item.name, item.family, item.group, item.description, item.note, item.voice, style?.name, style?.description, style?.font].filter(Boolean).join(' ').toLowerCase();
-    allCards.push({card, catalog: catalog.id});
-    if (card.activate) io.observe(card);
-    return card;
-  });
-  const chips = h('div', {class: 'chips'}, ['All', ...catalog.groups].map(group => h('button', {class: 'chip', 'aria-pressed': String(group === 'All'), onclick: e => {
-    state.group[catalog.id] = group === 'All' ? null : group;
-    for (const chip of chips.children) chip.setAttribute('aria-pressed', String(chip === e.currentTarget));
+function cardFor(catalog, item, sampleText) {
+  const card = {effects: () => effectCard(item), transitions: () => effectCard(item, 'transitions'), moments: () => effectCard(item, 'moments'), captions: () => captionCard(item), voiceover: () => voiceCard(item),
+    fonts: () => fontCard(item, () => sampleText)}[catalog.id]?.() ?? pieceCard(catalog.id, item);
+  const style = catalog.id === 'captions' ? captionStyles.find(s => s.id === item.id) : null;
+  card.dataset.group = item.group || '';
+  card.dataset.search = [item.id, item.name, item.family, item.group, item.description, item.note, item.voice, style?.name, style?.description, style?.font].filter(Boolean).join(' ').toLowerCase();
+  return card;
+}
+
+function showTab(id) {
+  state.tab = id;
+  state.group = null;
+  const catalog = byId[id];
+  if (!catalog) return;
+  for (const button of tabs.children) button.setAttribute('aria-pressed', String(button.dataset.tab === id));
+  const counts = new Map();
+  for (const item of catalog.items) if (item.group) counts.set(item.group, (counts.get(item.group) || 0) + 1);
+  const groups = ['All', ...(catalog.groups ?? []).filter(group => counts.get(group))];
+  chipBar.replaceChildren(...groups.map(group => h('button', {class: 'chip', 'aria-pressed': String(group === 'All'), onclick: event => {
+    state.group = group === 'All' ? null : group;
+    for (const chip of chipBar.children) chip.setAttribute('aria-pressed', String(chip === event.currentTarget));
     applyFilter();
   }}, group)));
-  const min = {effects: 230, moments: 230, transitions: 230, fonts: 320, captions: 210, voiceover: 340, hud: 210}[catalog.id] ?? 260;
-  const count = h('span', {class: 'count'});
+  let sampleText = 'Five ways to make money';
+  currentCards = catalog.items.map(item => cardFor(catalog, item, sampleText));
+  const grid = h('div', {class: 'grid'}, currentCards);
   const section = h('section', {id: catalog.id},
-    h('header', {}, h('h2', {}, catalog.title), count),
+    h('header', {}, h('h2', {}, catalog.title), h('span', {class: 'count', id: 'tab-count'})),
     h('p', {class: 'summary'}, catalog.summary),
-    h('details', {class: 'usage'}, h('summary', {}, 'How to use these'), h('code', {}, catalog.usage)),
-    chips,
-    catalog.id === 'fonts' && h('div', {class: 'tryout'}, h('label', {for: 'font-sample'}, 'Sample text'), h('input', {id: 'font-sample', value: sampleText, oninput: e => {
-      sampleText = e.target.value || 'Five ways to make money';
-      for (const card of cards) card.specimen.textContent = sampleText;
+    catalog.id === 'fonts' && h('div', {class: 'tryout'}, h('label', {for: 'font-sample'}, 'Sample text'), h('input', {id: 'font-sample', value: sampleText, oninput: event => {
+      sampleText = event.target.value || 'Five ways to make money';
+      for (const card of currentCards) if (card.specimen) card.specimen.textContent = sampleText;
     }})),
-    h('div', {class: 'grid', style: `--min:${min}px`}, cards));
-  section.count = count; section.total = cards.length;
-  sections.append(section);
-  nav.append(h('a', {href: `#${catalog.id}`, 'data-for': catalog.id}, catalog.title, h('b', {}, String(cards.length))));
+    grid);
+  sections.replaceChildren(section);
+  for (const card of currentCards) if (card.activate) io.observe(card);
+  applyFilter();
 }
-document.getElementById('tally').textContent = `${theme.title} theme · ${allCards.length} pieces across ${catalogs.length} categories. ${theme.summary}`;
+
+tabs.append(...catalogs.map(catalog => h('button', {type: 'button', 'data-tab': catalog.id, 'aria-pressed': 'false', onclick: () => showTab(catalog.id)}, `${catalog.title} (${catalog.items.length})`)));
+document.getElementById('tally').textContent = `${theme.title} · pick a tab. Pieces load when you open that tab.`;
 const themePick = document.getElementById('themes');
 themePick.append(...themeNames.map(name => h('option', {value: name, selected: name === THEME || null}, name[0].toUpperCase() + name.slice(1).replaceAll('-', ' '))));
-themePick.addEventListener('change', () => { location.search = `?theme=${themePick.value}`; });
-const jump = document.querySelector('.jump'); if (jump) jump.href = '/pipeline/draft/';
+themePick.addEventListener('change', () => { location.href = `/dashboard/styles.html?theme=${themePick.value}`; });
+fetch('/api/arve/styles').then(r => r.json()).then(data => {
+  const host = document.getElementById('learned');
+  if (!host || !data.styles?.length) return;
+  host.append(h('p', {}, 'Styles you learned: ' + data.styles.map(style => style.name).join(', ')));
+}).catch(() => {});
 
 function applyFilter() {
-  const shown = {};
-  for (const {card, catalog} of allCards) {
-    const ok = (!state.query || card.dataset.search.includes(state.query)) && (!state.group[catalog] || card.dataset.group === state.group[catalog]);
+  let n = 0;
+  for (const card of currentCards) {
+    const ok = (!state.query || card.dataset.search.includes(state.query)) && (!state.group || card.dataset.group === state.group);
     card.hidden = !ok;
-    if (ok) shown[catalog] = (shown[catalog] || 0) + 1;
+    if (ok) n += 1;
   }
-  let any = false;
-  for (const section of sections.children) {
-    const n = shown[section.id] || 0;
-    section.hidden = n === 0 && Boolean(state.query);
-    section.count.textContent = n === section.total ? `${n} pieces` : `${n} of ${section.total}`;
-    nav.querySelector(`[data-for="${section.id}"] b`).textContent = String(n);
-    any ||= n > 0;
-  }
-  document.getElementById('empty').hidden = any;
+  const count = document.getElementById('tab-count');
+  if (count) count.textContent = `${n} pieces`;
+  document.getElementById('empty').hidden = n > 0;
 }
-document.getElementById('search').addEventListener('input', e => { state.query = e.target.value.trim().toLowerCase(); applyFilter(); });
-applyFilter();
-
-// Highlight the section being read in the sidebar.
-const spy = new IntersectionObserver(entries => {
-  for (const entry of entries) if (entry.isIntersecting) for (const a of nav.children) a.classList.toggle('active', a.dataset.for === entry.target.id);
-}, {rootMargin: '-20% 0px -70% 0px'});
-for (const section of sections.children) spy.observe(section);
+document.getElementById('search').addEventListener('input', event => { state.query = event.target.value.trim().toLowerCase(); applyFilter(); });
+showTab(byId.overlays ? 'overlays' : catalogs[0].id);
 
 // ---------- detail view ----------
 const modal = document.getElementById('modal'), stage = document.getElementById('modal-stage'), info = document.getElementById('modal-info');

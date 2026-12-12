@@ -33,7 +33,7 @@ import {readReview, writeReview} from './review-store.mjs';
 
 const FADE = .008, r3 = x => Math.round(x * 1000) / 1000;
 const run = (command, args, what, opts = {}) => {
-  const r = spawnSync(command, args, {encoding: 'utf8', maxBuffer: 1 << 28, cwd: root, ...opts});
+  const r = spawnSync(command, args, {windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28, cwd: root, ...opts});
   if (r.status !== 0) throw Error(`${what} failed.\n${(r.stderr || r.stdout || '').slice(-1500)}`);
   return r;
 };
@@ -214,7 +214,7 @@ export function trim(project, wanted, {make = false, log = console.log} = {}) {
   moveNotes(project, log);
   moveHistory(project, move);
   if (make) {
-    const r = spawnSync(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', '1'], {cwd: root, stdio: 'inherit'});
+    const r = spawnSync(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', '1'], {windowsHide: true, cwd: root, stdio: 'inherit'});
     if (r.status !== 0) throw Error('The make failed: see out/make.log.');
   }
   return {ranges, removed, before: D, after};

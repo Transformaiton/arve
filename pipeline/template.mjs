@@ -32,7 +32,7 @@ try {
     resolve: p => (isAbsolute(p) ? p : resolve(specDir, p)),
     python: () => effectsPython(),
     run(cmd, args, label = cmd) {
-      const r = spawnSync(cmd, args, {stdio: 'inherit', cwd: root});
+      const r = spawnSync(cmd, args, {windowsHide: true, stdio: 'inherit', cwd: root});
       if (r.status !== 0) throw Error(`${label} failed`);
     },
   };
