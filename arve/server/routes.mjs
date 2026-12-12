@@ -5,6 +5,9 @@ import {join} from 'node:path';
 import {root} from '../../pipeline/tools.mjs';
 import {applyRuntimePath, bundledBinaries} from '../runtime/binaries.mjs';
 import {HIGGSFIELD_MODELS, generationRequest, probeHiggsfield} from '../engines/higgsfield.mjs';
+import {publicCatalog} from '../engines/catalog.mjs';
+import {describeGeneration, submitGeneration, testKey} from '../engines/generate.mjs';
+import {publicEngines, readEngines, writeEngines} from '../engines/user-keys.mjs';
 import {commandExists} from '../providers/cli.mjs';
 import {QUEUE_MESSAGE} from '../providers/edit.mjs';
 import {helpReply} from './help.mjs';
@@ -62,6 +65,22 @@ function tools() {
 
 let chatBusy = false;
 
+function enginesNow() {
+  const engines = readEngines();
+  const old = readSettings().higgsfield || {};
+  if (!engines.higgsfield.keyId && old.keyId && old.secret) {
+    engines.higgsfield = {...engines.higgsfield, keyId: old.keyId, secret: old.secret, model: engines.higgsfield.model || old.model};
+  }
+  return engines;
+}
+
+function enginesView(engines = enginesNow()) {
+  const {selected, ...accounts} = publicEngines(engines);
+  return {...publicCatalog(), selected, accounts};
+}
+
+const GENERATION = /^(please\s+|alo[, ]+)?(generate|text-to-video|image-to-video|lip-?sync|avatar video|make an ai (?:video|clip))\b/i;
+
 export async function handleArveApi(req, res, path) {
   try {
     if (req.method === 'GET' && path === '/api/arve/bootstrap') {
@@ -73,7 +92,8 @@ export async function handleArveApi(req, res, path) {
         settings: publicSettings(settings),
         edit: {mode: cliReady ? 'cli' : 'queue', message: QUEUE_MESSAGE},
         providers: allProviders().map(provider => describeProvider(provider, settings)),
-        higgsfield: {models: HIGGSFIELD_MODELS, ...publicSettings(settings).higgsfield},
+        higgsfield: {models: HIGGSFIELD_MODELS, ...publicEngines(enginesNow()).higgsfield},
+        engines: enginesView(),
         tools: tools(),
         credits: credits(),
         desktop: process.env.ARVE_DESKTOP === '1',
@@ -157,6 +177,20 @@ export async function handleArveApi(req, res, path) {
       const messages = Array.isArray(body.messages) ? body.messages : [];
       const last = [...messages].reverse().find(message => message?.role === 'user' && String(message.content || '').trim());
       if (!last) return send(res, 400, {error: 'Type a message first.'});
+      if (GENERATION.test(String(last.content).trim())) {
+        if (chatBusy) return send(res, 409, {error: 'Alo is still answering the previous message.'});
+        chatBusy = true;
+        try {
+          const engines = enginesNow();
+          const plan = describeGeneration(last.content, engines);
+          if (!plan.submit) return send(res, 200, {text: plan.text, provider: 'alo'});
+          const record = await submitGeneration({...plan, watch: true}, {engines});
+          const where = record.saved ? ` Saved in ${record.saved}. It shows under Finished videos when the file is ready.` : '';
+          return send(res, 200, {text: `${plan.text}${where}`, provider: plan.provider, saved: record.saved || null});
+        } catch (error) {
+          return send(res, 200, {text: error.message, provider: 'alo'});
+        } finally { chatBusy = false; }
+      }
       const known = helpReply(last.content);
       if (known) return send(res, 200, {text: known, provider: 'alo'});
       const settings = readSettings();
@@ -176,8 +210,43 @@ export async function handleArveApi(req, res, path) {
         return send(res, 200, {text: `Alo could not reach the AI tool (${error.message}). Press Import video on the home page to add a video.`});
       } finally { chatBusy = false; }
     }
+    if (req.method === 'POST' && path === '/api/arve/engines') {
+      const body = await readJson(req);
+      const next = writeEngines(body);
+      const view = enginesView(next);
+      return send(res, 200, {selected: view.selected, accounts: view.accounts});
+    }
+    if (req.method === 'POST' && path === '/api/arve/engines/test') {
+      const body = await readJson(req);
+      const provider = body.provider || enginesNow().selected;
+      return send(res, 200, await testKey(provider, {engines: enginesNow()}));
+    }
+    if (req.method === 'POST' && path === '/api/arve/engines/generate') {
+      const body = await readJson(req, 20000);
+      const engines = enginesNow();
+      const provider = body.provider || engines.selected;
+      const project = /^[a-z0-9-]{1,48}$/.test(String(body.project || ''))
+        ? String(body.project)
+        : String(body.prompt || 'clip').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'clip';
+      try {
+        const record = await submitGeneration({
+          provider,
+          model: body.model,
+          mode: body.mode || 'text',
+          prompt: body.prompt,
+          imageUrl: body.imageUrl,
+          imageUrls: body.imageUrls,
+          audioUrl: body.audioUrl,
+          project,
+          watch: true,
+        }, {engines});
+        return send(res, 200, {sent: true, project, ...record});
+      } catch (error) {
+        return send(res, 400, {sent: false, error: error.message});
+      }
+    }
     if (req.method === 'POST' && path === '/api/arve/engines/higgsfield/test') {
-      const field = readSettings().higgsfield;
+      const field = enginesNow().higgsfield;
       return send(res, 200, await probeHiggsfield(field));
     }
     if (req.method === 'GET' && path === '/api/arve/update') {

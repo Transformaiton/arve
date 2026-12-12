@@ -1,6 +1,7 @@
-// ARVE settings. Kept out of settings/user.json so upstream setup can rewrite that
-// file without taking the AI connection with it. ARVE_SETTINGS points at a file in
-// the OS user-data folder when the desktop app is installed.
+// ARVE chat settings. Kept out of settings/user.json so upstream setup can rewrite that
+// file without taking the chat connection with it. Video-engine keys are the exception:
+// they live in settings/user.json (arve/engines/user-keys.mjs) and are never committed.
+// ARVE_SETTINGS points at a file in the OS user-data folder when the desktop app is installed.
 import {chmodSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {root} from '../../pipeline/tools.mjs';

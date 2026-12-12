@@ -80,30 +80,79 @@ function modelField() {
     h('input', {type: 'text', value: provider.model || '', 'data-model': provider.id, spellcheck: 'false'}));
 }
 
+function enginePayload(root) {
+  const provider = root.querySelector('[data-engine-provider]')?.value;
+  if (!provider) return null;
+  const model = root.querySelector('[data-engine-model]')?.value;
+  const key = root.querySelector('[data-engine-key]')?.value.trim();
+  const keyId = root.querySelector('[data-engine-key-id]')?.value.trim();
+  const secret = root.querySelector('[data-engine-secret]')?.value.trim();
+  const patch = {selected: provider};
+  if (provider === 'higgsfield') patch.higgsfield = {model, ...(keyId ? {keyId} : {}), ...(secret ? {secret} : {})};
+  else patch[provider] = {model, ...(key ? {key} : {})};
+  return patch;
+}
+
 async function collectAndSave(root, extra = {}) {
   const keys = {}, models = {};
   root.querySelectorAll('[data-key]').forEach(input => { if (input.value.trim()) keys[input.dataset.key] = input.value.trim(); });
   root.querySelectorAll('[data-model]').forEach(input => { if (input.value.trim()) models[input.dataset.model] = input.value.trim(); });
-  const higgsfield = {};
-  const keyId = root.querySelector('[data-hf="keyId"]');
-  const secret = root.querySelector('[data-hf="secret"]');
-  const model = root.querySelector('[data-hf="model"]');
-  if (keyId?.value.trim()) higgsfield.keyId = keyId.value.trim();
-  if (secret?.value.trim()) higgsfield.secret = secret.value.trim();
-  if (model?.value.trim()) higgsfield.model = model.value.trim();
-  await save({keys, models, higgsfield, ...extra});
+  await save({keys, models, ...extra});
+  const engines = enginePayload(root);
+  if (!engines) return;
+  const response = await fetch('/api/arve/engines', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(engines)});
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || 'Could not save the video engine.');
+  state.data.engines = {...(state.data.engines || {}), selected: body.selected, accounts: body.accounts};
 }
 
-function higgsfieldFields() {
-  const field = state.data.higgsfield || {};
+function engineFields() {
+  const engines = state.data.engines || {providers: [], models: [], accounts: {}, selected: 'higgsfield'};
+  const accounts = engines.accounts || {};
+  const selectedId = state.engineProvider || engines.selected || 'higgsfield';
+  const provider = (engines.providers || []).find(item => item.id === selectedId) || {id: selectedId, auth: 'bearer', keyHelp: '', note: ''};
+  const account = accounts[selectedId] || {};
+  const choices = (engines.models || []).filter(item => item.provider === selectedId);
+  const modes = {text: 'text-to-video', image: 'image-to-video', avatar: 'avatar / lip-sync'};
+  const modelSelect = h('select', {'data-engine-model': '1', 'aria-label': 'Model'});
+  for (const item of choices) {
+    const option = h('option', {value: item.id}, `${item.label} · ${item.priceLabel}`);
+    if (item.id === account.model) option.selected = true;
+    modelSelect.append(option);
+  }
+  const job = h('p', {class: 'arve-muted', id: 'arve-engine-modes'});
+  const showJob = () => {
+    const item = choices.find(choice => choice.id === modelSelect.value);
+    job.textContent = item ? item.modes.map(mode => modes[mode] || mode).join(', ') : '';
+  };
+  modelSelect.addEventListener('change', showJob);
+  showJob();
+  const providerSelect = h('select', {'data-engine-provider': '1', 'aria-label': 'Video engine'});
+  for (const item of engines.providers || []) {
+    const option = h('option', {value: item.id}, item.label);
+    if (item.id === selectedId) option.selected = true;
+    providerSelect.append(option);
+  }
+  providerSelect.addEventListener('change', () => {
+    state.engineProvider = providerSelect.value;
+    showSettings();
+  });
+  const saved = provider.auth === 'key-pair'
+    ? (account.set ? `saved ····${account.keyIdLast4 || ''}` : 'not saved')
+    : (account.set ? `saved ····${account.last4 || ''}` : 'not saved');
   return h('div', {},
-    h('p', {}, 'Higgsfield uses your own key from console.higgsfield.ai. Seedance is wired up and does not spend credit until generation is turned on.'),
-    h('label', {class: 'arve-field'}, `Key id ${field.set ? `(saved ····${field.keyIdLast4})` : ''}`,
-      h('input', {type: 'text', 'data-hf': 'keyId', autocomplete: 'off', spellcheck: 'false'})),
-    h('label', {class: 'arve-field'}, 'Secret',
-      h('input', {type: 'password', 'data-hf': 'secret', autocomplete: 'off'})),
-    h('label', {class: 'arve-field'}, 'Model id',
-      h('input', {type: 'text', 'data-hf': 'model', value: field.model || 'bytedance/seedance-2.5/text-to-video', spellcheck: 'false'})),
+    h('label', {class: 'arve-field'}, 'Engine', providerSelect),
+    h('p', {class: 'arve-muted'}, provider.keyHelp || ''),
+    h('label', {class: 'arve-field'}, 'Model and price', modelSelect),
+    job,
+    provider.auth === 'key-pair'
+      ? h('div', {},
+        h('label', {class: 'arve-field'}, `Key id (${saved})`, h('input', {type: 'text', 'data-engine-key-id': '1', autocomplete: 'off', spellcheck: 'false', placeholder: account.set ? 'Leave blank to keep the saved key' : 'Key id'})),
+        h('label', {class: 'arve-field'}, 'Secret', h('input', {type: 'password', 'data-engine-secret': '1', autocomplete: 'off', placeholder: 'Secret'})))
+      : h('label', {class: 'arve-field'}, `API key (${saved})`, h('input', {type: 'password', 'data-engine-key': '1', autocomplete: 'off', placeholder: account.set ? 'Leave blank to keep the saved key' : 'Paste the API key'})),
+    h('p', {class: 'arve-muted'}, 'A Google AI Pro plan cannot be connected directly. It includes $10 a month of API credit, which you claim in AI Studio on a personal Gmail account.'),
+    h('p', {class: 'arve-status', id: 'arve-engine-status'}),
+    h('button', {type: 'button', class: 'arve-btn ghost', onclick: testEngineKey}, 'Test key'),
   );
 }
 
@@ -288,9 +337,8 @@ function showSettings() {
       modelField(),
       provider?.available ? h('p', {class: 'arve-muted'}, provider.login) : h('p', {class: 'arve-muted'}, 'Tell your agent: apply my notes'),
       h('p', {class: 'arve-status', id: 'arve-test-status'}),
-      h('h2', {}, 'Higgsfield'),
-      higgsfieldFields(),
-      h('p', {class: 'arve-status', id: 'arve-hf-status'}),
+      h('h2', {}, 'AI video'),
+      engineFields(),
       h('button', {type: 'button', class: 'arve-btn ghost', onclick: showCredits}, 'Credits'),
     ),
     h('div', {class: 'arve-row'},
@@ -315,13 +363,21 @@ async function saveSettings() {
 async function testConnection() {
   const root = document.getElementById('arve-settings');
   const status = document.getElementById('arve-test-status');
-  const hf = document.getElementById('arve-hf-status');
   try {
     await collectAndSave(root);
     const probe = await (await fetch('/api/arve/providers/test', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: state.data.settings.provider})})).json();
     if (status) status.textContent = probe.detail;
-    const field = await (await fetch('/api/arve/engines/higgsfield/test', {method: 'POST'})).json();
-    if (hf) hf.textContent = field.detail;
+  } catch (error) { if (status) status.textContent = error.message; }
+}
+
+async function testEngineKey() {
+  const root = document.getElementById('arve-settings');
+  const status = document.getElementById('arve-engine-status');
+  const provider = root?.querySelector('[data-engine-provider]')?.value;
+  try {
+    await collectAndSave(root);
+    const probe = await (await fetch('/api/arve/engines/test', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({provider})})).json();
+    if (status) status.textContent = probe.detail || probe.error || 'No answer.';
   } catch (error) { if (status) status.textContent = error.message; }
 }
 
@@ -371,6 +427,11 @@ function openChat(seed) {
         document.body.append(input); input.click();
       }}, 'Import video'),
       h('button', {type: 'button', class: 'arve-btn ghost', onclick: learnStyle}, 'Learn a new style'),
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => {
+        const input = document.getElementById('arve-input');
+        input.value = 'Generate a video in my-video: ';
+        input.focus();
+      }}, 'Generate a clip'),
       h('textarea', {id: 'arve-input', placeholder: 'Ask how to add a video', required: true}),
       h('button', {class: 'arve-btn', type: 'submit', id: 'arve-send'}, 'Send')),
   ));
