@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .foot .adv a{color:var(--muted)}
 .foot{color:var(--muted);font-size:12.5px}
 
-main{margin-left:var(--side);padding:38px 40px 120px;max-width:1500px}
+main{margin-left:var(--side);padding:38px 40px 28px;max-width:1500px}
 .hero h1{font:750 44px/1.05 "Dash Text";letter-spacing:-.02em;margin:0 0 8px}
 .hero p{margin:0;color:var(--muted)}
 section{margin-top:56px}
@@ -63,7 +63,7 @@ details.usage code{display:block;margin-top:8px;padding:10px 12px;background:var
 .chip:hover{color:var(--cream)}
 .chip[aria-pressed=true]{background:var(--cream);border-color:var(--cream);color:var(--ink)}
 
-.grid{display:grid;gap:14px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.grid{display:grid;gap:28px;grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (max-width:1280px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:800px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .skeleton{width:100%;height:100%;min-height:140px;border-radius:12px;background:linear-gradient(90deg,#241a55 25%,#3a2a78 37%,#241a55 63%);background-size:400% 100%;animation:shimmer 1.2s ease infinite}
@@ -75,7 +75,14 @@ details.usage code{display:block;margin-top:8px;padding:10px 12px;background:var
 .home-nav a{color:var(--accent);font-weight:700;text-decoration:none}
 .edit-bar{display:flex;gap:8px;align-items:center;margin-top:8px}
 .edit-bar select{flex:1;padding:6px 8px;border-radius:8px}
+.videos-main{padding-bottom:28px}
 .videos-main .mine video{width:100%;max-width:280px;border-radius:12px;background:#111}
+.library-grid ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:16px}
+.library-grid a.vid,.library-grid button.vid{display:flex;flex-direction:column;gap:8px;padding:8px;min-height:0;width:100%;text-align:left}
+.library-grid img.thumb{width:100%;aspect-ratio:9/16;height:auto;object-fit:cover;object-position:center;border-radius:10px;background:#0c0820;display:block}
+.library-grid a.vid,.library-grid .play-card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.library-grid .play-card{position:relative}
+.library-grid .play-card video{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:10px;background:#000}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;min-width:0}
 button.card:hover,button.card:focus-visible{border-color:var(--cyan);outline:none}
 .card .media{position:relative;background:#08061a;aspect-ratio:var(--ratio,1);overflow:hidden}
@@ -86,7 +93,9 @@ button.card:hover,button.card:focus-visible{border-color:var(--cyan);outline:non
 .themes a.on{background:var(--cream);border-color:var(--cream);color:var(--ink)}
 .card .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
 .card h3{margin:0;font-size:15.5px;font-weight:700;text-transform:capitalize}
-.card p{margin:0;color:var(--muted);font-size:13px}
+.card p{margin:0;color:var(--muted);font-size:13px;line-height:1.4}
+#sections .card .media{aspect-ratio:auto;height:168px;background:#120c2e}
+#sections .card .media img,#sections .card .media iframe,#sections .card .media video{object-fit:contain;object-position:center;background:#120c2e}
 .card .id{font:500 11.5px "Dash Mono";color:var(--cyan)}
 .tag{display:inline-block;font:600 10.5px "Dash Text";letter-spacing:.08em;text-transform:uppercase;color:var(--yellow)}
 

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video · ARVE</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="video.css">
+</head>
+<body class="video-shell">
+<main class="video-page">
+  <header class="video-bar">
+    <a href="/dashboard/">Library</a>
+    <h1 id="title">Video</h1>
+    <a class="timeline-btn" id="timeline" href="#">Timeline</a>
+  </header>
+  <p id="status" class="arve-status">Choose a style to make the video. Then open a scene to edit it.</p>
+  <div class="video-layout">
+    <section class="editor-stage">
+      <div class="preview-frame"><video id="player" playsinline></video></div>
+      <div class="scene-rail">
+        <h2>Scenes</h2>
+        <p class="hint">Open a scene to edit it. Drag a style item onto a scene to add it.</p>
+        <ol id="scenes" class="filmstrip"></ol>
+      </div>
+    </section>
+    <aside id="panel" class="edit-panel" aria-label="Styles and effects"></aside>
+  </div>
+</main>
+<script type="module" src="video.js"></script>
+</body>
+</html>

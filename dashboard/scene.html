@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scene · ARVE</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="video.css">
+</head>
+<body class="video-shell">
+<main class="video-page">
+  <header class="video-bar">
+    <a id="back" href="/dashboard/">Video</a>
+    <h1 id="title">Scene</h1>
+    <a class="timeline-btn" id="timeline" href="#">Timeline</a>
+  </header>
+  <p id="status" class="arve-status">Drag a style item onto the scene to add it.</p>
+  <div class="video-layout">
+    <section class="editor-stage">
+      <div id="drop" class="scene-drop scene-stage">
+        <div class="preview-frame"><video id="player" playsinline></video></div>
+      </div>
+      <div class="scene-rail">
+        <h2>On this scene</h2>
+        <ol id="applied"></ol>
+        <form id="item-edit" class="item-edit" hidden>
+          <p id="item-edit-name">Selected item</p>
+          <p id="item-edit-detail" class="item-detail"></p>
+          <label>Starts <input id="item-start" type="number" step="0.1" min="0"></label>
+          <label>Ends <input id="item-end" type="number" step="0.1" min="0"></label>
+          <div class="item-edit-actions">
+            <button type="submit">Save timing</button>
+            <button type="button" id="item-remove">Remove</button>
+          </div>
+        </form>
+      </div>
+    </section>
+    <aside id="panel" class="edit-panel" aria-label="Styles and effects"></aside>
+  </div>
+</main>
+<script type="module" src="scene.js"></script>
+</body>
+</html>

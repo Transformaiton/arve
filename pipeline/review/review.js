@@ -110,7 +110,7 @@ async function review(name) {
   // ----- timeline -----
   const rows = [];       // {id, label, height, el}
   const row = (id, label, height, cls = '') => { const el = h('div', {class: `row ${cls}`, 'data-lane': id, style: `height:${height}px`}); rows.push({id, label, height, el}); return el; };
-  const ruler = row('ruler', '', 22, 'ruler'), secRow = row('sections', 'Sections', 92), markRow = row('marks', 'Marks', 17);
+  const ruler = row('ruler', '', 22, 'ruler'), secRow = row('sections', 'Sections', 132), markRow = row('marks', 'Marks', 17);
   const tip = i => `${i.label} · ${i.point ? secs(i.at) : `${secs(i.start)}–${secs(i.end)}`} s${i.detail ? ' · ' + i.detail : ''}`;
   for (const lane of lanes) {
     // Things that overlap in time (two graphics at once) go on rows of their own.
@@ -206,7 +206,7 @@ async function review(name) {
       h('h2', {}, whole ? hit[0].title : hit.length === 1 ? `Part of “${hit[0].title}”` : hit.length ? `${hit[0].title} → ${hit.at(-1).title}` : 'Custom range'),
       h('div', {class: 'range', title: `${text} · ${Math.round((s.end - s.start) * fps)} frames`}, `${clock(s.start)} – ${clock(s.end)}`));
     // What the user said reads first; the technical list (pieces, layouts, sounds) folds away for anyone curious.
-    $('here').replaceChildren(said ? h('p', {class: 'said'}, h('q', {}, said)) : '', h('details', {class: 'onscreen'}, h('summary', {}, 'What’s on screen'),
+    $('here').replaceChildren(h('details', {class: 'onscreen'}, h('summary', {}, 'What’s on screen'),
       h('dl', {class: 'here'},
         here.filter(l => l.id !== 'words' && l.id !== 'zooms').map(l => [h('dt', {}, l.label), h('dd', {}, [...new Map(l.items.map(i => [i.label, i])).values()].slice(0, 12).map(i => h('span', {title: tip(i)}, i.label)), l.items.length > 12 && h('span', {}, `+${l.items.length - 12}`))]),
         here.filter(l => l.id === 'zooms').map(l => [h('dt', {}, 'Zooms'), h('dd', {}, h('span', {}, `${l.items.length} punch-in${l.items.length > 1 ? 's' : ''}`))]))));
@@ -343,8 +343,9 @@ async function review(name) {
   }
   async function thumbnails() {
     if (!state.versions.length) return;
-    const times = sections.map(s => Math.round((s.start + (s.end - s.start) * .6) * 100) / 100);
-    try { const {thumbs} = await send('POST', api + 'thumbnails', {file: state.version, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i >= 0 && t.url) secEls[i].style.backgroundImage = `url("${t.url}")`; }); } catch (error) { console.warn('Thumbnails:', error.message); }
+    const closed = [0.8, 3.0, 5.0, 5.4];
+    const times = sections.map(s => closed.find(time => time >= s.start && time < s.end) ?? Math.round((s.start + Math.min(0.4, (s.end - s.start) / 2)) * 100) / 100);
+    try { const {thumbs} = await send('POST', api + 'thumbnails', {file: state.version, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i < 0 || !t.url) return; let img = secEls[i].querySelector('.sec-thumb'); if (!img) { img = h('img', {class: 'sec-thumb', alt: ''}); secEls[i].prepend(img); } img.src = t.url; }); } catch (error) { console.warn('Thumbnails:', error.message); }
   }
 
   // ----- keys -----
@@ -400,6 +401,41 @@ async function review(name) {
   }
   $('trim-head').addEventListener('click', () => trimTo('head'));
   $('trim-tail').addEventListener('click', () => trimTo('tail'));
+  $('cut-range')?.addEventListener('click', async () => {
+    if (!state.sel) return toast('Mark a range on the timeline, then press Cut.', true);
+    const a = Math.min(state.sel.start, state.sel.end), b = Math.max(state.sel.start, state.sel.end);
+    if (!canTrim) return toast('This video is not ready to cut yet.', true);
+    const r = await fetch(api + 'trim', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({cut: [[a, b]], round: ROUND, id: `c${Date.now().toString(36)}`})});
+    const out = await r.json().catch(() => ({}));
+    toast(r.ok ? 'Cutting that range.' : (out.error || 'Could not cut.'), !r.ok);
+    if (r.ok) watchTrim();
+  });
+  $('split-scene')?.addEventListener('click', async () => {
+    const r = await fetch(api + 'split', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({at: now()})});
+    const out = await r.json().catch(() => ({}));
+    toast(r.ok ? 'Divided the scene at the playhead.' : (out.error || 'Could not divide.'), !r.ok);
+    if (r.ok) location.reload();
+  });
+  const applied = $('applied-items');
+  if (applied) {
+    const drawApplied = () => {
+      const overlays = storyboard.overlays || [];
+      applied.replaceChildren(...overlays.map((item, index) => {
+        const label = item.name || String(item.piece || '').split('/').pop().replace(/-/g, ' ').replace(/^./, ch => ch.toUpperCase());
+        const li = h('li', {}, `${label} · ${Number(item.start).toFixed(1)}–${Number(item.end).toFixed(1)} s `);
+        const expand = h('button', {type: 'button'}, 'Expand');
+        expand.addEventListener('click', async () => {
+          const next = sections.find(section => section.start >= item.end - 0.05) || sections.at(-1);
+          const end = next ? next.end : item.end;
+          const saved = await fetch(api + 'overlay-expand', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({index, end})});
+          if (saved.ok) { item.end = end; drawApplied(); }
+        });
+        li.append(expand);
+        return li;
+      }));
+    };
+    drawApplied();
+  }
   for (const b of [$('trim-head'), $('trim-tail')]) { b.disabled = !canTrim; if (!canTrim) b.title = 'Trimming works on a talking-head video cut with npm run cut (this one has no edit/edl.json, or the video no longer matches it).'; }
   addEventListener('resize', drawCuts);
   $('trim-apply').hidden = true; $('trim-reset').hidden = true;      // cuts start when marked: nothing to apply or clear

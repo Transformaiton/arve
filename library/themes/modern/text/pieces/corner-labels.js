@@ -6,8 +6,9 @@ export const meta = {duration: 4, live: true};
 export const defaults = {topLeft: 'EP. 12\nBEHIND THE BUILD', topRight: 'UNSCRIPTED\nONE TAKE', bottomLeft: 'KEEP\nWATCHING', bottomRight: 'PT. 01\nOF 03', mark: '', inset: 56};
 
 export function mount(el, props = defaults) {
-  const st = stage(el, {mode: 'overlay'}), {W, H} = st, m = props.inset ?? 56, s = 24;
-  const spots = [[props.topLeft, m, m + 160, 'start'], [props.topRight, W - m, m + 160, 'end'], [props.bottomLeft, m, H - m - 220, 'start'], [props.bottomRight, W - m, H - m - 220, 'end']];
+  const st = stage(el, {mode: 'overlay'}), {W, H} = st, m = props.inset ?? 56, s = props.size ?? 24;
+  const top = props.top ?? (m + 160), foot = props.foot ?? (H - m - 220);
+  const spots = [[props.topLeft, m, top, 'start'], [props.topRight, W - m, top, 'end'], [props.bottomLeft, m, foot, 'start'], [props.bottomRight, W - m, foot, 'end']];
   const items = spots.map(([txt, x, y, anchor], i) => {
     if (!txt) return null; const lines = up(txt).split('\n');
     const nodes = lines.map((l, j) => label(st.root, x, y + j * s * 1.5, l, {size: j ? s * .85 : s, anchor, track: .3, weight: j ? 600 : 800, opacity: 0, lift: st}));
