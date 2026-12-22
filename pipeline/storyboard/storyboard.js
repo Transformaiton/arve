@@ -65,6 +65,8 @@ async function listing() {
 async function board() {
   const api = `/api/projects/${project}/`;
   const storyboard = await (await fetch(`/projects/${project}/storyboard.json`, {cache: 'no-store'})).json();
+  const qaReport = await fetch(`/projects/${project}/out/qa.json`, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
+  const qaNotes = (qaReport?.issues || []).map(issue => `${issue.level || 'FAIL'}: ${issue.msg}`).join('\n');
   const voice = await fetch(`/projects/${project}/voice/voice.json`, {cache: 'no-store'}).then(r => (r.ok ? r.json() : null)).catch(() => null);
   document.title = `${storyboard.title || project} · Storyboard`;
   $('title').textContent = storyboard.title || project;
@@ -389,8 +391,14 @@ async function board() {
     const lines = [];
     if (make?.running) lines.push(h('b', {}, 'Making your video… '), `started ${new Date(make.started).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}. You can close this page.`);
     else if (make && make.code === 0) lines.push(h('b', {}, 'Your video is ready. '), h('a', {href: `/pipeline/review/?project=${project}`}, 'Watch it →'));
-    else if (make && make.qa === 'FAIL') lines.push(h('b', {class: 'bad'}, 'Your video is made, but it failed the quality check. '), `Tell ${aiName()} “fix the quality check”, or `, h('a', {href: `/pipeline/review/?project=${project}`}, 'watch it →'));
-    else if (make && make.code !== 0) lines.push(h('b', {class: 'bad'}, 'Something went wrong while making it. '), `Tell ${aiName()} “the make failed”. The details are below.`);
+    else if (make && make.qa === 'FAIL') {
+      lines.push(h('b', {}, 'Your video is made. '), h('a', {href: `/pipeline/review/?project=${project}`}, 'Watch it →'));
+      window.arveTellAlo?.(`The video is made, but the quality check found problems. I can help fix them.${qaNotes ? '\n' + qaNotes : ''}`);
+    }
+    else if (make && make.code !== 0) {
+      lines.push(h('b', {}, 'The video did not finish. '), 'Alo has the details.');
+      window.arveTellAlo?.(`The make did not finish.\n${(make.log || []).slice(-8).join('\n')}`);
+    }
     else if (open) lines.push(h('b', {}, `${plural(open, 'note')} saved.`), ` Send them to ${aiName()} to apply, then make the video.`);
     else if (!pictures) lines.push(h('b', {}, 'Pictures on the way…'));
     else lines.push(h('b', {}, 'Type a note on any scene to change it,'), ' or make the video as it is.');
@@ -405,7 +413,7 @@ async function board() {
     const paid = want === 'elevenlabs' && have !== 'elevenlabs';
     $('cost').textContent = !make?.running && paid ? `uses about ${Math.ceil(chars / 50) * 50} ElevenLabs credits` : '';   // only shown when it costs something
     $('copy').hidden = true;
-    const log = $('log'); log.hidden = !make || make.code === 0;
+    const log = $('log'); log.hidden = true;
     if (make && !log.hidden) { const end = log.scrollTop + log.clientHeight >= log.scrollHeight - 8; log.textContent = make.log.join('\n'); if (end) log.scrollTop = log.scrollHeight; }
   }
   $('approve').addEventListener('click', async () => {

@@ -11,7 +11,7 @@ export function helpReply(text) {
   if (/learn a (new )?style|instagram|tiktok|youtube short/.test(q)) {
     return 'In the Alo panel, press Learn a new style, paste a reel link, and give it a name. ARVE downloads it and saves it on the Edit styles page.';
   }
-  if (/update/.test(q)) return 'Press Update to latest at the top of the page, or tell your coding tool: update ARVE.';
+  if (/update/.test(q)) return 'Press UPDATE TO LATEST in the footer, or tell your coding tool: update ARVE.';
   if (/home|my videos|library/.test(q)) return 'Home is your library: imported videos on top, finished videos at the bottom. Edit styles is a separate page.';
   return null;
 }

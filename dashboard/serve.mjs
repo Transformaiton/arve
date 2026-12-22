@@ -41,12 +41,12 @@ import {readStoryboard, readProjectJson} from '../pipeline/check.mjs';
 import {sectionsOf} from '../pipeline/sections.js';
 import {approvalStatus, approve} from '../pipeline/approve.mjs'; // sign-off before a render
 import {readSettingsSafe} from '../pipeline/settings.mjs';
-import {themeFile} from '../pipeline/tools.mjs';
+import {browserBinary, themeFile} from '../pipeline/tools.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
 import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product shell injected into every page
 import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
 import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, or a note the open agent applies
-import {beginImport, importJob, listFinished, looseVideos, setTheme} from '../pipeline/import-video.mjs';
+import {beginImport, importJob, listFinished, looseVideos, prepareEdit, setTheme} from '../pipeline/import-video.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style', 'arve'];   // ARVE: logo, shell and credits assets
@@ -351,6 +351,48 @@ function readRaw(req, limit) {
   });
 }
 
+function sendStill(res, video, target, at) {
+  const made = statSync(video).mtimeMs;
+  mkdirSync(dirname(target), {recursive: true});
+  const send = () => {
+    res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'no-store'});
+    createReadStream(target).pipe(res);
+  };
+  try { if (statSync(target).mtimeMs >= made) return send(); } catch { /* make it */ }
+  const tmp = `${target}.${process.pid}.jpg`;
+  const grab = seconds => execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(seconds), '-i', video, '-frames:v', '1', '-vf', 'scale=240:-2', '-q:v', '5', tmp], {timeout: 20000, windowsHide: true}, error => {
+    if (error && seconds > 0.2) return grab(0.2);
+    if (error) { sendJson(res, 500, {error: 'Could not make a thumbnail.'}); return; }
+    try { renameSync(tmp, target); send(); } catch { sendJson(res, 500, {error: 'Could not save the thumbnail.'}); }
+  });
+  grab(Math.max(0, at));
+}
+
+let pieceQueue = Promise.resolve();
+function sendPieceThumb(req, res, theme, piece) {
+  if (!/^[a-z0-9-]+$/.test(theme) || !/^[a-z0-9/_-]+$/.test(piece)) return sendJson(res, 400, {error: 'Unknown piece.'});
+  const target = join(root, '.cache', 'piece-thumbs', theme, piece.replaceAll('/', '-') + '.png');
+  const send = () => {
+    res.writeHead(200, {'content-type': 'image/png', 'cache-control': 'public, max-age=86400'});
+    createReadStream(target).pipe(res);
+  };
+  if (existsSync(target) && statSync(target).size > 1000) return send();
+  const run = () => new Promise(done => {
+    if (existsSync(target) && statSync(target).size > 1000) { send(); done(); return; }
+    let bin;
+    try { bin = browserBinary(); } catch (error) { sendJson(res, 503, {error: error.message}); done(); return; }
+    mkdirSync(dirname(target), {recursive: true});
+    const port = req.socket.localPort;
+    const page = `http://127.0.0.1:${port}/library/_shared/stage.html?theme=${encodeURIComponent(theme)}&piece=${encodeURIComponent(piece)}&t=0.8`;
+    execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${target}`, '--window-size=270,480', '--virtual-time-budget=2500', page], {timeout: 20000, windowsHide: true}, error => {
+      if (error || !existsSync(target)) sendJson(res, 500, {error: 'Could not draw that preview.'});
+      else send();
+      done();
+    });
+  });
+  pieceQueue = pieceQueue.then(run, run);
+}
+
 function api(req, res, path) {
   if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});
   if (path === '/api/library' && req.method === 'GET') {
@@ -370,9 +412,32 @@ function api(req, res, path) {
         if (saved.error) title = saved.title || title;
       } catch { /* no import record */ }
       const source = join(dir, name, 'footage.mp4');
-      return {name, title, state, theme, error: job?.error || null, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json'))};
+      if (state === 'ready') prepareEdit(name);
+      return {name, title, state, theme, error: job?.error || null, thumb: `/api/library-thumb?project=${name}&at=3`, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json'))};
     }).filter(video => existsSync(join(dir, video.name, 'source.mp4')) || existsSync(join(dir, video.name, 'storyboard.json')));
-    return sendJson(res, 200, {videos, finished: listFinished()});
+    const finished = listFinished().map(item => ({...item, thumb: `/api/finished-thumb?file=${encodeURIComponent(item.file)}`}));
+    return sendJson(res, 200, {videos, finished});
+  }
+  if (req.method === 'GET' && path === '/api/library-thumb') {
+    const url = new URL(req.url, 'http://localhost');
+    const project = url.searchParams.get('project') || '';
+    const at = Number(url.searchParams.get('at') || 1);
+    if (!/^[a-z0-9-]+$/.test(project)) return sendJson(res, 400, {error: 'Unknown video.'});
+    const video = ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
+    if (!video) return sendJson(res, 404, {error: 'No video yet.'});
+    return sendStill(res, video, join(root, 'projects', project, 'thumbnails', `lib-${Math.round(at * 100)}.jpg`), at);
+  }
+  if (req.method === 'GET' && path === '/api/finished-thumb') {
+    const url = new URL(req.url, 'http://localhost');
+    const file = url.searchParams.get('file') || '';
+    const video = resolve(root, file);
+    if (!video.startsWith(root + sep) || !existsSync(video) || !/\.(mp4|mov|webm)$/i.test(video)) return sendJson(res, 404, {error: 'No video.'});
+    const at = 3;
+    return sendStill(res, video, join(dirname(video), 'thumbnails', `${file.split('/').pop()}.3s.jpg`), at);
+  }
+  if (req.method === 'GET' && path === '/api/arve/piece-thumb') {
+    const url = new URL(req.url, 'http://localhost');
+    return sendPieceThumb(req, res, url.searchParams.get('theme') || '', url.searchParams.get('piece') || '');
   }
   if (path === '/api/import' && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
@@ -400,6 +465,54 @@ function api(req, res, path) {
     if (job) return sendJson(res, 200, job);
     try { return sendJson(res, 200, JSON.parse(readFileSync(join(root, 'projects', project, 'import.json'), 'utf8'))); }
     catch { return sendJson(res, 404, {error: 'No import with that name.'}); }
+  }
+  const overlayPath = /^\/api\/projects\/([a-z0-9-]+)\/overlay$/.exec(path);
+  if (overlayPath && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const project = overlayPath[1];
+    return body(req, res, 4000, ({piece, theme, start, end} = {}) => {
+      if (!piece || typeof piece !== 'string') return sendJson(res, 400, {error: 'Pick an item to drag.'});
+      const file = join(root, 'projects', project, 'storyboard.json');
+      const story = JSON.parse(readFileSync(file, 'utf8'));
+      story.overlays = [...(story.overlays || []), {piece, theme: theme || story.theme, start: Number(start) || 0, end: Number(end) || (Number(start) || 0) + 1}];
+      writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+      sendJson(res, 200, {overlays: story.overlays});
+    });
+  }
+  const expandPath = /^\/api\/projects\/([a-z0-9-]+)\/overlay-expand$/.exec(path);
+  if (expandPath && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const project = expandPath[1];
+    return body(req, res, 2000, ({index, end} = {}) => {
+      const file = join(root, 'projects', project, 'storyboard.json');
+      const story = JSON.parse(readFileSync(file, 'utf8'));
+      const item = story.overlays?.[index];
+      if (!item) return sendJson(res, 404, {error: 'That item is not on the timeline.'});
+      item.end = Number(end);
+      writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+      sendJson(res, 200, {overlays: story.overlays});
+    });
+  }
+  const splitPath = /^\/api\/projects\/([a-z0-9-]+)\/split$/.exec(path);
+  if (splitPath && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const project = splitPath[1];
+    return body(req, res, 2000, ({at} = {}) => {
+      const file = join(root, 'projects', project, 'storyboard.json');
+      const story = JSON.parse(readFileSync(file, 'utf8'));
+      const said = readProjectJson(project, 'words.json');
+      const words = Array.isArray(said) ? said : said?.words ?? [];
+      const sections = sectionsOf(story, {words}).map(section => ({id: section.id, title: section.title, start: section.start, end: section.end}));
+      const time = Number(at);
+      const index = sections.findIndex(section => time > section.start + 0.15 && time < section.end - 0.15);
+      if (index < 0) return sendJson(res, 400, {error: 'Move the playhead inside a scene, away from its edges.'});
+      const section = sections[index];
+      const id = `${section.id}-b`;
+      sections.splice(index, 1, {...section, end: time}, {id, title: `${section.title || section.id} continued`, start: time, end: section.end});
+      story.sections = sections;
+      writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+      sendJson(res, 200, {sections});
+    });
   }
   const themePath = /^\/api\/projects\/([a-z0-9-]+)\/theme$/.exec(path);
   if (themePath && req.method === 'POST') {

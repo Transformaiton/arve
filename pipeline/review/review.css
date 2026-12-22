@@ -211,6 +211,8 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 #cuts{position:absolute;inset:0;pointer-events:none;z-index:2}
 .cutzone{position:absolute;top:22px;bottom:0;background:repeating-linear-gradient(135deg,#e5484d66 0 5px,#e5484d33 5px 10px);border-left:1px solid #e5484d;border-right:1px solid #e5484d;color:#fff;font:700 10px/20px "Dash Mono",monospace;text-align:center;overflow:hidden;white-space:nowrap;box-sizing:border-box}
 #trim-tools{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.applied-items{list-style:none;margin:0;padding:8px 14px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.applied-items button{margin-left:8px}
 #trim-tools button{color:#e5484d;border-color:#e5484d55}
 #trim-tools button:disabled{opacity:.4;cursor:not-allowed}
 

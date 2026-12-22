@@ -11,7 +11,7 @@
 <body class="review">
 <header id="bar">
   <a class="back" href="/dashboard/">← Home</a>
-  <div class="what"><span class="eyebrow">Review</span><b id="title">Loading…</b></div>
+  <div class="what"><span class="eyebrow">Timeline</span><b id="title">Loading…</b></div>
   <span class="grow"></span>
   <span id="counts" hidden></span>
   <label class="field" id="version-field" hidden>Watching <select id="version" aria-label="Which version to watch"></select></label>
@@ -75,7 +75,7 @@
       <div class="toolbar">
         <span class="eyebrow">Timeline</span>
         <button id="range-mode" aria-pressed="false" title="Drag on the timeline to select any range (or hold shift and drag)">Mark range</button>
-        <span id="trim-tools"><button type="button" id="trim-head" title="Cut from the start of this scene up to the playhead">✂ Cut start → here</button><button type="button" id="trim-tail" title="Cut from the playhead to the end of this scene">✂ Cut here → end</button></span>
+        <span id="trim-tools"><button type="button" id="cut-range" title="Cut the marked range out of the video">Cut</button><button type="button" id="trim-head" title="Trim from the start of this scene up to the playhead">Trim start</button><button type="button" id="trim-tail" title="Trim from the playhead to the end of this scene">Trim end</button><button type="button" id="split-scene" title="Divide this scene at the playhead">Divide</button></span>
         <span id="trimbar" hidden><span id="trim-sum"></span><button id="trim-apply" class="primary" title="Cut these out of the video now (a few seconds). Every graphic stays on its word; nothing is re-made.">Apply trims</button><button id="trim-reset" class="quiet">Undo</button></span>
         <span id="trim-status" hidden></span>
         <span class="hint" id="keys">Click a section · shift-drag any range · double-click an item · space · ←/→ frame · ↑/↓ section · M mark · L loop</span>
@@ -83,6 +83,7 @@
         <button type="button" id="rows-toggle" aria-pressed="false" title="Show every timeline row (graphics, layout, zooms, sounds, captions, words) or only sections and effects">Show all rows</button>
         <label class="field">Zoom <input id="zoom" type="range" min="1" max="12" step="0.1" value="1" aria-label="Zoom the timeline"></label>
       </div>
+      <ol id="applied-items" class="applied-items"></ol>
       <div id="tl">
         <div id="labels"></div>
         <div id="scroll"><div id="track"></div></div>

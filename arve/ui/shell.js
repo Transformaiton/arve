@@ -356,8 +356,7 @@ function openChat(seed) {
       h('div', {}, h('b', {}, 'Alo'), h('span', {}, note)),
       h('span', {class: 'arve-grow'}),
       h('button', {class: 'arve-x', type: 'button', onclick: closeLayer, 'aria-label': 'Close'}, '×')),
-    h('div', {class: 'arve-log', id: 'arve-log'}),
-    h('form', {class: 'arve-compose', onsubmit: onSend},
+    h('div', {class: 'arve-actions'},
       h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => {
         const input = h('input', {type: 'file', accept: 'video/*', style: 'display:none', onchange: async event => {
           const file = event.target.files?.[0];
@@ -370,7 +369,9 @@ function openChat(seed) {
         }});
         document.body.append(input); input.click();
       }}, 'Import video'),
-      h('button', {type: 'button', class: 'arve-btn ghost', onclick: learnStyle}, 'Learn a new style'),
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: learnStyle}, 'Learn a new style')),
+    h('div', {class: 'arve-log', id: 'arve-log'}),
+    h('form', {class: 'arve-compose', onsubmit: onSend},
       h('textarea', {id: 'arve-input', placeholder: 'Ask how to add a video', required: true}),
       h('button', {class: 'arve-btn', type: 'submit', id: 'arve-send'}, 'Send')),
   ));
@@ -430,31 +431,43 @@ async function onSend(event) {
   }
 }
 
-function mountGitUpdate() {
-  if (window.arveDesktop) return;
-  const bar = h('div', {class: 'arve-update', id: 'arve-git-update-bar'},
-    h('span', {id: 'arve-git-update-text'}, 'Checking for updates…'),
-    h('button', {type: 'button', id: 'arve-git-update', class: 'arve-btn'}, 'Update to latest'));
-  document.body.append(bar);
-  const text = () => document.getElementById('arve-git-update-text');
-  const button = document.getElementById('arve-git-update');
-  const paint = data => {
-    if (!data) return;
-    if (data.error) { text().textContent = data.error; return; }
-    if (!data.git) { text().textContent = data.detail || 'Not a git install.'; button.hidden = true; return; }
-    if (data.behind) {
-      const titles = (data.commits || []).slice(0, 3).map(commit => commit.title).join(' · ');
-      text().textContent = `Update available. ${data.detail}${titles ? ' ' + titles : ''}`;
-    } else text().textContent = data.detail || 'You are on the latest version.';
-  };
-  fetch('/api/arve/update').then(response => response.json()).then(paint).catch(() => { text().textContent = 'Could not check for updates.'; });
+function tellAlo(text) {
+  const message = String(text || '').trim();
+  if (!message) return;
+  if (!document.getElementById('arve-chat')) openChat();
+  const last = state.chat.at(-1);
+  if (last?.role === 'assistant' && last.content === message) return;
+  state.chat.push({role: 'assistant', content: message});
+  renderChat();
+}
+window.arveTellAlo = tellAlo;
+
+function mountFooter() {
+  if (document.getElementById('arve-footer')) return;
+  const status = h('span', {id: 'arve-footer-status'}, 'Saved on this device');
+  const button = h('button', {type: 'button', id: 'arve-footer-update', class: 'arve-footer-update'}, 'UPDATE TO LATEST');
+  const footer = h('footer', {id: 'arve-footer', class: 'arve-footer'},
+    h('a', {class: 'arve-footer-brand', href: 'https://transformaiton.net', target: '_blank', rel: 'noreferrer'},
+      h('img', {alt: '', src: '/arve/branding/icon-64.png'}),
+      h('span', {}, 'transformaiton.net')),
+    h('div', {class: 'arve-footer-mid'}, status, button),
+    h('a', {class: 'arve-footer-help', href: 'https://transformaiton.net/tools/Tnet_video_editor', target: '_blank', rel: 'noreferrer'},
+      h('span', {class: 'arve-footer-i', 'aria-hidden': 'true'}, 'i'),
+      'HELP'));
+  document.body.append(footer);
+  document.body.classList.add('arve-has-footer');
   button.onclick = async () => {
     button.disabled = true;
-    text().textContent = 'Updating…';
+    status.textContent = 'Updating…';
     try {
+      if (window.arveDesktop) {
+        await window.arveDesktop.installUpdate();
+        status.textContent = 'Updating…';
+        return;
+      }
       const response = await fetch('/api/arve/update', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
       if (response.status === 202) {
-        text().textContent = 'Updating. This page reloads when the dashboard is back.';
+        status.textContent = 'Updating. This page reloads when the editor is back.';
         const wait = async () => {
           await new Promise(resolve => setTimeout(resolve, 1500));
           try { const probe = await fetch('/api/arve/bootstrap'); if (probe.ok) location.reload(); else wait(); }
@@ -465,39 +478,13 @@ function mountGitUpdate() {
       }
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Update failed.');
-      text().textContent = 'Updated.';
+      status.textContent = body.detail || 'Saved on this device';
       location.reload();
     } catch (error) {
-      text().textContent = error.message;
+      status.textContent = error.message;
       button.disabled = false;
     }
   };
-}
-
-function mountUpdate() {
-  const bar = h('div', {class: 'arve-update', hidden: true},
-    h('span', {id: 'arve-update-text'}, ''),
-    h('button', {type: 'button', id: 'arve-update-now'}, 'Update now'));
-  document.body.append(bar);
-  const show = status => {
-    if (!status || status.state === 'dev' || status.state === 'current' || status.state === 'error') { bar.hidden = true; return; }
-    bar.hidden = false;
-    const text = document.getElementById('arve-update-text');
-    const button = document.getElementById('arve-update-now');
-    if (status.state === 'available') text.textContent = `Update available (${status.version}).`;
-    if (status.state === 'downloading') { text.textContent = `Downloading update… ${status.percent ?? 0}%`; button.disabled = true; }
-    if (status.state === 'ready') { text.textContent = `Update ${status.version} is ready. Restarting…`; button.disabled = true; }
-  };
-  document.getElementById('arve-update-now').onclick = async () => {
-    const button = document.getElementById('arve-update-now');
-    button.disabled = true;
-    try { await window.arveDesktop.installUpdate(); }
-    catch (error) { document.getElementById('arve-update-text').textContent = error.message; button.disabled = false; }
-  };
-  if (window.arveDesktop) {
-    window.arveDesktop.onUpdate(show);
-    window.arveDesktop.checkForUpdates().then(show).catch(() => {});
-  }
 }
 
 /** The combiner screenshots /pipeline/draft/?render=1, and piece stills use stage.html.
@@ -518,8 +505,7 @@ function mount() {
       h('a', {class: 'arve-btn ghost', href: '/dashboard/'}, 'Home'));
     document.body.append(dock);
   }
-  mountUpdate();
-  mountGitUpdate();
+  mountFooter();
   if (!state.data.settings.onboarded) showOnboarding();
 }
 

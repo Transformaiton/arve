@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scene · ARVE</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="video.css">
+</head>
+<body>
+<main class="video-page">
+  <header class="video-bar">
+    <a id="back" href="/dashboard/">← Video</a>
+    <h1 id="title">Scene</h1>
+    <a class="arve-btn" id="timeline" href="#">Timeline</a>
+  </header>
+  <p id="status" class="arve-status"></p>
+  <div class="video-layout">
+    <section>
+      <div id="drop" class="scene-drop">
+        <video id="player" controls playsinline></video>
+        <p>Drag a style item onto this scene.</p>
+      </div>
+      <ol id="applied"></ol>
+    </section>
+    <aside id="panel" class="edit-panel" aria-label="Styles and effects"></aside>
+  </div>
+</main>
+<script type="module" src="scene.js"></script>
+</body>
+</html>

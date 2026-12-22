@@ -107,8 +107,14 @@ function pieceCard(category, item) {
   const media = h('div', {class: 'media', style: item.over || item.tall ? '--ratio:9/16' : null}, under, layer);   // tall: a full-frame portrait card with its own background
   const card = h('button', {class: 'card', onclick: () => openModal(category, item)}, media, cardText(item.name, item.piece, item.description, item.shared ? `${item.group} · shared` : item.group));
   card.style.setProperty('--ratio', item.over || item.tall ? '9/16' : '1');
-  card.activate = () => { under?.play().catch(() => {}); if (!layer.firstChild) layer.append(h('iframe', {src: `${STAGE}&piece=${item.piece}${item.over ? '&clear=1' : ''}`, title: item.name, loading: 'lazy', tabindex: '-1', allowtransparency: 'true'})); };
-  card.deactivate = () => { under?.pause(); layer.replaceChildren(); };          // frees the WebGL context
+  const thumb = h('img', {alt: '', loading: 'lazy', style: 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover'});
+  const wait = h('span', {class: 'wait'}, 'Loading…');
+  layer.append(wait, thumb);
+  thumb.addEventListener('load', () => { wait.hidden = true; });
+  thumb.addEventListener('error', () => { wait.textContent = 'Preview unavailable'; });
+  thumb.src = `/api/arve/piece-thumb?theme=${encodeURIComponent(THEME)}&piece=${encodeURIComponent(item.piece)}`;
+  card.activate = () => {};
+  card.deactivate = () => {};
   return card;
 }
 

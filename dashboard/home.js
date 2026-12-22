@@ -9,65 +9,47 @@ function row(video) {
   const a = document.createElement('a');
   a.className = 'vid';
   const ready = video.state === 'ready';
-  a.href = ready ? `/pipeline/storyboard/?project=${video.name}` : '#';
+  a.href = ready ? `/dashboard/video.html?project=${encodeURIComponent(video.name)}` : '#';
+  const thumb = document.createElement('img');
+  thumb.className = 'thumb';
+  thumb.alt = '';
+  if (video.thumb) thumb.src = video.thumb;
+  else thumb.hidden = true;
   const title = document.createElement('b');
   title.textContent = video.title || video.name;
   const small = document.createElement('small');
   const label = document.createElement('span');
-  label.textContent = video.state === 'preparing' ? 'Preparing…' : video.state === 'failed' ? (video.error || 'Could not prepare') : 'Open in the editor';
+  label.textContent = video.state === 'preparing' ? 'Preparing…' : video.state === 'failed' ? (video.error || 'Could not prepare') : 'Open video';
   small.append(label);
-  a.append(title, small);
+  a.append(thumb, title, small);
   if (!ready) a.addEventListener('click', event => event.preventDefault());
   li.append(a);
-  if (ready) {
-    const bar = document.createElement('div');
-    bar.className = 'edit-bar';
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', `Editing style for ${video.title || video.name}`);
-    for (const name of ['modern', 'glass', 'gta6', 'editorial', 'minimal']) {
-      const option = document.createElement('option');
-      option.value = name;
-      option.textContent = name;
-      if (video.theme === name) option.selected = true;
-      select.append(option);
-    }
-    const render = document.createElement('button');
-    render.type = 'button';
-    render.className = 'arve-btn';
-    render.textContent = 'Render';
-    render.addEventListener('click', async () => {
-      render.disabled = true;
-      render.textContent = 'Rendering…';
-      await fetch(`/api/projects/${video.name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: select.value})});
-      const response = await fetch(`/api/projects/${video.name}/render`, {method: 'POST'});
-      const body = await response.json().catch(() => ({}));
-      render.textContent = response.ok ? 'Rendering in the background' : (body.error || 'Could not start');
-    });
-    bar.append(select, render);
-    li.append(bar);
-  }
   return li;
 }
 
 function finishedRow(item) {
   const li = document.createElement('li');
-  const video = document.createElement('video');
-  video.controls = true;
-  video.preload = 'none';
-  video.src = '/' + item.file;
-  video.setAttribute('playsinline', '');
+  const a = document.createElement('a');
+  a.className = 'vid';
+  a.href = item.project ? `/pipeline/review/?project=${encodeURIComponent(item.project)}` : '/' + item.file;
+  const thumb = document.createElement('img');
+  thumb.className = 'thumb';
+  thumb.alt = '';
+  thumb.src = item.thumb || '';
+  if (!item.thumb) thumb.hidden = true;
   const caption = document.createElement('b');
   caption.textContent = item.title;
-  li.append(caption, video);
+  a.append(thumb, caption);
+  li.append(a);
   return li;
 }
 
 async function load() {
   const data = await (await fetch('/api/library')).json();
   const videos = data.videos || [];
-  tally.textContent = videos.length ? `${videos.length} imported` : 'No videos yet. Press Import video.';
+  tally.textContent = videos.length ? `${videos.length} in the library` : 'No videos yet. Press Import video.';
   library.replaceChildren(...(videos.length ? videos.map(row) : [empty('No videos yet. Press Import video.')]));
-  finished.replaceChildren(...(data.finished?.length ? data.finished.map(finishedRow) : [empty('Nothing finished yet. A showcase reel will be added later.')]));
+  finished.replaceChildren(...(data.finished?.length ? data.finished.map(finishedRow) : [empty('Nothing finished yet.')]));
   if (videos.some(video => video.state === 'preparing')) setTimeout(load, 2000);
 }
 

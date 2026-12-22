@@ -2,7 +2,7 @@
 //   node pipeline/import-video.mjs <file> [--theme modern] [--name "My take"]
 import {spawn} from 'node:child_process';
 import {copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
-import {basename, extname, join} from 'node:path';
+import {basename, extname, join, relative} from 'node:path';
 import {projectsDir} from './projects-dir.mjs';
 import {root} from './tools.mjs';
 
@@ -56,6 +56,7 @@ export function beginImport(sourceFile, originalName, theme = 'modern', {consume
         story.title = title;
         story.footage = {...story.footage, uncut: true};
         writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+        prepareEdit(project);
         job.state = 'ready';
       } catch (error) {
         job.state = 'failed';
@@ -67,13 +68,42 @@ export function beginImport(sourceFile, originalName, theme = 'modern', {consume
   return job;
 }
 
+/** An imported clip can be cut on the timeline. Trimming needs edit/clean.mp4, words and a one-piece edit list. */
+export function prepareEdit(project, rootDir = root) {
+  const dir = join(rootDir, 'projects', project);
+  const footage = join(dir, 'footage.mp4');
+  if (!existsSync(footage)) return;
+  const edit = join(dir, 'edit');
+  mkdirSync(edit, {recursive: true});
+  if (!existsSync(join(edit, 'clean.mp4'))) copyFileSync(footage, join(edit, 'clean.mp4'));
+  const wordsSrc = join(dir, 'words.json');
+  if (existsSync(wordsSrc) && !existsSync(join(edit, 'words.json'))) copyFileSync(wordsSrc, join(edit, 'words.json'));
+  const edlFile = join(edit, 'edl.json');
+  if (existsSync(edlFile)) return;
+  let duration = 0;
+  try { duration = JSON.parse(readFileSync(join(dir, 'storyboard.json'), 'utf8')).footage?.duration || 0; } catch { /* no storyboard yet */ }
+  if (!(duration > 0)) return;
+  writeFileSync(edlFile, JSON.stringify({
+    source: 'imported clip',
+    output: 'footage.mp4',
+    fps: 30,
+    duration: {before: duration, after: duration},
+    segments: [{in: 0, out: duration, at: 0, length: duration, text: ''}],
+    cuts: [],
+    trims: [],
+  }, null, 2) + '\n');
+}
+
 export function setTheme(project, theme) {
   const file = join(root, 'projects', project, 'storyboard.json');
   const story = JSON.parse(readFileSync(file, 'utf8'));
   story.theme = theme;
   try {
     const catalog = JSON.parse(readFileSync(join(root, 'library', 'themes', theme, 'captions', 'catalog.json'), 'utf8'));
-    const first = catalog.items?.[0]?.id;
+    let light = 0;
+    try { light = JSON.parse(readFileSync(join(root, 'projects', project, 'faces.json'), 'utf8')).captionBand?.light || 0; } catch { /* no face pass yet */ }
+    const boxed = catalog.items?.find(item => item.backed);
+    const first = (light > 0.15 && boxed ? boxed.id : null) || catalog.items?.[0]?.id;
     if (first) story.captions = first;
   } catch { /* keep the caption style if this theme has no catalog */ }
   writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
@@ -95,7 +125,7 @@ export function listFinished(rootDir = root) {
     let title = name;
     try { title = JSON.parse(readFileSync(join(dir, name, 'storyboard.json'), 'utf8')).title || name; } catch { /* keep the folder name */ }
     const stat = statSync(file);
-    out.push({project: name, title, file: file.slice(rootDir.length + 1).split('\\').join('/'), bytes: stat.size, modified: stat.mtimeMs, kind: file.endsWith('final.mp4') ? 'final' : 'cut'});
+      out.push({project: name, title, file: relative(rootDir, file).split('\\').join('/'), bytes: stat.size, modified: stat.mtimeMs, kind: file.endsWith('final.mp4') ? 'final' : 'cut'});
   }
   const extra = join(projectsDir({rootDir}), 'finished');
   if (existsSync(extra)) {
@@ -103,7 +133,7 @@ export function listFinished(rootDir = root) {
       if (!VIDEO.test(name)) continue;
       const file = join(extra, name);
       const stat = statSync(file);
-      out.push({project: null, title: name.replace(/\.[^.]+$/, ''), file: file.slice(rootDir.length + 1).split('\\').join('/'), bytes: stat.size, modified: stat.mtimeMs, kind: 'file'});
+      out.push({project: null, title: name.replace(/\.[^.]+$/, ''), file: relative(rootDir, file).split('\\').join('/'), bytes: stat.size, modified: stat.mtimeMs, kind: 'file'});
     }
   }
   return out.sort((a, b) => b.modified - a.modified);

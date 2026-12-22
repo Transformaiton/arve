@@ -400,6 +400,40 @@ async function review(name) {
   }
   $('trim-head').addEventListener('click', () => trimTo('head'));
   $('trim-tail').addEventListener('click', () => trimTo('tail'));
+  $('cut-range')?.addEventListener('click', async () => {
+    if (!state.sel) return toast('Mark a range on the timeline, then press Cut.', true);
+    const a = Math.min(state.sel.start, state.sel.end), b = Math.max(state.sel.start, state.sel.end);
+    if (!canTrim) return toast('This video is not ready to cut yet.', true);
+    const r = await fetch(api + 'trim', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({cut: [[a, b]], round: ROUND, id: `c${Date.now().toString(36)}`})});
+    const out = await r.json().catch(() => ({}));
+    toast(r.ok ? 'Cutting that range.' : (out.error || 'Could not cut.'), !r.ok);
+    if (r.ok) watchTrim();
+  });
+  $('split-scene')?.addEventListener('click', async () => {
+    const r = await fetch(api + 'split', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({at: now()})});
+    const out = await r.json().catch(() => ({}));
+    toast(r.ok ? 'Divided the scene at the playhead.' : (out.error || 'Could not divide.'), !r.ok);
+    if (r.ok) location.reload();
+  });
+  const applied = $('applied-items');
+  if (applied) {
+    const drawApplied = () => {
+      const overlays = storyboard.overlays || [];
+      applied.replaceChildren(...overlays.map((item, index) => {
+        const li = h('li', {}, `${item.piece} · ${Number(item.start).toFixed(1)}–${Number(item.end).toFixed(1)} s `);
+        const expand = h('button', {type: 'button'}, 'Expand');
+        expand.addEventListener('click', async () => {
+          const next = sections.find(section => section.start >= item.end - 0.05) || sections.at(-1);
+          const end = next ? next.end : item.end;
+          const saved = await fetch(api + 'overlay-expand', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({index, end})});
+          if (saved.ok) { item.end = end; drawApplied(); }
+        });
+        li.append(expand);
+        return li;
+      }));
+    };
+    drawApplied();
+  }
   for (const b of [$('trim-head'), $('trim-tail')]) { b.disabled = !canTrim; if (!canTrim) b.title = 'Trimming works on a talking-head video cut with npm run cut (this one has no edit/edl.json, or the video no longer matches it).'; }
   addEventListener('resize', drawCuts);
   $('trim-apply').hidden = true; $('trim-reset').hidden = true;      // cuts start when marked: nothing to apply or clear
