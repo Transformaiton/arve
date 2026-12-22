@@ -1,9 +1,11 @@
 import {mountEditPanel} from './edit-panel.js';
+import {mountPlayer} from './player.js';
 
 const project = new URLSearchParams(location.search).get('project');
 const status = document.getElementById('status');
 const scenesEl = document.getElementById('scenes');
 const player = document.getElementById('player');
+mountPlayer(player);
 document.getElementById('timeline').href = `/pipeline/review/?project=${encodeURIComponent(project)}`;
 
 function plainIssues(issues) {
@@ -26,6 +28,7 @@ async function loadBoard() {
   document.getElementById('title').textContent = story.title || project;
   const cut = await fetch(`/projects/${project}/out/cut.mp4`, {method: 'HEAD', cache: 'no-store'});
   player.src = cut.ok ? `/projects/${project}/out/cut.mp4` : `/projects/${project}/footage.mp4`;
+  player.addEventListener('loadedmetadata', () => { if (player.currentTime < 0.05) player.currentTime = 3; }, {once: true});
   const {sectionsOf} = await import('/pipeline/sections.js');
   const wordsFile = await fetch(`/projects/${project}/words.json`, {cache: 'no-store'}).then(r => r.ok ? r.json() : []).catch(() => []);
   const words = Array.isArray(wordsFile) ? wordsFile : wordsFile.words ?? [];
@@ -38,7 +41,9 @@ async function loadBoard() {
     link.href = `/dashboard/scene.html?project=${encodeURIComponent(project)}&scene=${encodeURIComponent(scene.id)}`;
     const img = document.createElement('img');
     img.alt = '';
-    img.src = `/api/library-thumb?project=${encodeURIComponent(project)}&at=${encodeURIComponent(String(Math.min(scene.end - 0.05, scene.start + 0.4)))}`;
+    const closed = [0.8, 3.0, 5.0, 5.4];
+    const at = closed.find(time => time >= scene.start && time < scene.end) ?? Math.min(scene.end - 0.05, scene.start + 0.4);
+    img.src = `/api/library-thumb?project=${encodeURIComponent(project)}&from=cut&at=${encodeURIComponent(String(at))}`;
     const label = document.createElement('span');
     label.textContent = `${index + 1}. ${scene.title || scene.id}`;
     link.append(img, label);

@@ -342,15 +342,17 @@ function showCredits() {
 function renderChat() {
   const log = document.getElementById('arve-log');
   if (!log) return;
-  log.replaceChildren(...state.chat.map(message => h('div', {class: `arve-bubble ${message.role === 'user' ? 'user' : 'assistant'}`}, message.content)));
+  log.replaceChildren(...state.chat.map(message => h('div', {class: `arve-bubble ${message.role === 'user' ? 'user' : 'assistant'}`},
+    h('b', {class: 'arve-who'}, message.role === 'user' ? 'You' : 'Alo'),
+    h('p', {}, message.content))));
   log.scrollTop = log.scrollHeight;
 }
 
 function openChat(seed) {
   const provider = selected();
   const note = provider?.edits
-    ? `${provider.label} can edit this project.`
-    : `${provider?.label || 'No AI'} is connected for chat. It cannot edit files.`;
+    ? 'Your connected editing assistant can change this project.'
+    : 'Chat is available. Connect an editing assistant in Settings to change files.';
   openLayer('arve-layer', h('aside', {class: 'arve-drawer', id: 'arve-chat'},
     h('header', {}, h('img', {alt: '', src: '/arve/branding/icon-64.png'}),
       h('div', {}, h('b', {}, 'Alo'), h('span', {}, note)),
@@ -375,8 +377,19 @@ function openChat(seed) {
       h('textarea', {id: 'arve-input', placeholder: 'Ask how to add a video', required: true}),
       h('button', {class: 'arve-btn', type: 'submit', id: 'arve-send'}, 'Send')),
   ));
-  if (!state.chat.length) state.chat.push({role: 'assistant', content: 'I can help you import a video, choose a style, or fix a problem with the edit.'});
+  if (!state.chat.length) {
+    state.chat.push({role: 'assistant', content: 'Hi, I’m Alo. I can help you bring in a video, pick a style, or fix something in the edit.'});
+    state.chat.push({role: 'assistant', content: 'Try one of these: import a video, open the timeline, or ask me how to change a scene.'});
+  }
   renderChat();
+  const log = document.getElementById('arve-log');
+  if (log && !log.querySelector('.arve-suggest')) {
+    const suggest = h('div', {class: 'arve-suggest'},
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => { document.getElementById('arve-input').value = 'How do I import a video?'; }}, 'How do I import a video?'),
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => { document.getElementById('arve-input').value = 'How do I open the timeline?'; }}, 'How do I open the timeline?'),
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => { document.getElementById('arve-input').value = 'How do I change a scene?'; }}, 'How do I change a scene?'));
+    log.append(suggest);
+  }
   if (seed) document.getElementById('arve-input').value = seed;
   document.getElementById('arve-input').focus();
 }

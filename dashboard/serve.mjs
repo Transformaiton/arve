@@ -88,9 +88,28 @@ async function thumbnails(project, file, times) {
     const target = join(dir, job.name), result = error => done({t: job.t, url: error ? null : `/projects/${project}/thumbnails/${job.name}?v=${Math.round(made)}`});
     try { if (statSync(target).mtimeMs >= made) return result(); } catch {}
     const tmp = join(dir, `.${job.name}.${process.pid}.jpg`);          // dotfiles are never served, so a half-written still is never shown
-    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(job.t), '-i', video, '-frames:v', '1', '-vf', 'scale=216:-2', '-q:v', '5', tmp], {timeout: 20000, windowsHide: true}, error => {
-      if (!error) try { renameSync(tmp, target); } catch (failed) { error = failed; }
-      result(error);
+    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(job.t), '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', '-q:v', '4', tmp], {timeout: 20000, windowsHide: true}, error => {
+      if (error) return result(error);
+      const fill = `from PIL import Image
+im = Image.open(${JSON.stringify(tmp)}).convert('RGB')
+w, h = im.size
+def blank(y):
+    px = [im.getpixel((x, y)) for x in range(0, w, 4)]
+    return sum(1 for r, g, b in px if (r + g + b) / 3 > 210) > len(px) * 0.72
+rows = [y for y in range(h) if not blank(y)]
+if rows and rows[-1] - rows[0] < h * 0.72:
+    im = im.crop((0, rows[0], w, rows[-1] + 1))
+w, h = im.size
+target_h = int(w * 16 / 9)
+if h < target_h:
+    target_w = max(1, int(h * 9 / 16)); left = max(0, (w - target_w) // 2); im = im.crop((left, 0, left + target_w, h))
+else:
+    top = max(0, (h - target_h) // 2); im = im.crop((0, top, w, top + target_h))
+im.resize((216, 384)).save(${JSON.stringify(tmp)}, quality=86)
+`;
+      execFile('python3', ['-c', fill], {timeout: 15000, windowsHide: true}, () => {
+        try { renameSync(tmp, target); result(); } catch (failed) { result(failed); }
+      });
     });
   });
   const out = []; let next = 0;
@@ -446,9 +465,12 @@ function api(req, res, path) {
     const project = url.searchParams.get('project') || '';
     const at = Number(url.searchParams.get('at') || 1);
     if (!/^[a-z0-9-]+$/.test(project)) return sendJson(res, 400, {error: 'Unknown video.'});
-    const video = ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
+    const cut = join(root, 'projects', project, 'out', 'cut.mp4');
+    const fromCut = url.searchParams.get('from') === 'cut' && existsSync(cut);
+    const video = fromCut ? cut : ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
     if (!video) return sendJson(res, 404, {error: 'No video yet.'});
-    return sendStill(res, video, join(root, 'projects', project, 'thumbnails', `fill-${Math.round(at * 100)}.jpg`), at);
+    const stamp = `${fromCut ? 'cut-' : ''}fill-${Math.round(at * 100)}.jpg`;
+    return sendStill(res, video, join(root, 'projects', project, 'thumbnails', stamp), at);
   }
   if (req.method === 'GET' && path === '/api/finished-thumb') {
     const url = new URL(req.url, 'http://localhost');

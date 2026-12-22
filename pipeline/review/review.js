@@ -206,7 +206,7 @@ async function review(name) {
       h('h2', {}, whole ? hit[0].title : hit.length === 1 ? `Part of “${hit[0].title}”` : hit.length ? `${hit[0].title} → ${hit.at(-1).title}` : 'Custom range'),
       h('div', {class: 'range', title: `${text} · ${Math.round((s.end - s.start) * fps)} frames`}, `${clock(s.start)} – ${clock(s.end)}`));
     // What the user said reads first; the technical list (pieces, layouts, sounds) folds away for anyone curious.
-    $('here').replaceChildren(said ? h('p', {class: 'said'}, h('q', {}, said)) : '', h('details', {class: 'onscreen'}, h('summary', {}, 'What’s on screen'),
+    $('here').replaceChildren(h('details', {class: 'onscreen'}, h('summary', {}, 'What’s on screen'),
       h('dl', {class: 'here'},
         here.filter(l => l.id !== 'words' && l.id !== 'zooms').map(l => [h('dt', {}, l.label), h('dd', {}, [...new Map(l.items.map(i => [i.label, i])).values()].slice(0, 12).map(i => h('span', {title: tip(i)}, i.label)), l.items.length > 12 && h('span', {}, `+${l.items.length - 12}`))]),
         here.filter(l => l.id === 'zooms').map(l => [h('dt', {}, 'Zooms'), h('dd', {}, h('span', {}, `${l.items.length} punch-in${l.items.length > 1 ? 's' : ''}`))]))));
@@ -343,7 +343,8 @@ async function review(name) {
   }
   async function thumbnails() {
     if (!state.versions.length) return;
-    const times = sections.map(s => Math.round((s.start + (s.end - s.start) * .6) * 100) / 100);
+    const closed = [0.8, 3.0, 5.0, 5.4];
+    const times = sections.map(s => closed.find(time => time >= s.start && time < s.end) ?? Math.round((s.start + Math.min(0.4, (s.end - s.start) / 2)) * 100) / 100);
     try { const {thumbs} = await send('POST', api + 'thumbnails', {file: state.version, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i >= 0 && t.url) secEls[i].style.backgroundImage = `url("${t.url}")`; }); } catch (error) { console.warn('Thumbnails:', error.message); }
   }
 

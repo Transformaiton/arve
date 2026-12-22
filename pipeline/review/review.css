@@ -105,8 +105,8 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 .row.ruler{background:#100b2a;cursor:ew-resize}
 .tick{position:absolute;top:0;bottom:0;border-left:1px solid #33287a;padding-left:4px;font:500 10px/20px "Dash Mono";color:var(--muted);pointer-events:none}
 .tick.minor{border-left-color:#2a2062;top:12px}
-.sec{position:absolute;top:4px;bottom:4px;border-radius:8px;border:1px solid var(--line);background:#08061a center/cover no-repeat;overflow:hidden;cursor:pointer;box-sizing:border-box;padding:0;text-align:left}
-.sec::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#08061a00 30%,#08061ae6 78%)}
+.sec{position:absolute;top:4px;bottom:4px;border-radius:8px;border:1px solid var(--line);background-color:#120c2e;background-position:center 16%;background-size:auto 220%;background-repeat:no-repeat;overflow:hidden;cursor:pointer;box-sizing:border-box;padding:0;text-align:left}
+.sec::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#08061a00 55%,#08061ab8 94%)}
 .sec:hover{border-color:var(--cyan)}
 .sec.current{border-color:var(--cream)}
 .sec.selected{border-color:var(--coral);box-shadow:0 0 0 2px var(--coral)}
