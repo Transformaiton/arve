@@ -121,11 +121,26 @@ export function listFinished(rootDir = root) {
     const final = join(dir, name, 'out', 'final.mp4');
     const cut = join(dir, name, 'out', 'cut.mp4');
     const file = existsSync(final) ? final : existsSync(cut) ? cut : null;
-    if (!file) continue;
-    let title = name;
-    try { title = JSON.parse(readFileSync(join(dir, name, 'storyboard.json'), 'utf8')).title || name; } catch { /* keep the folder name */ }
-    const stat = statSync(file);
+    if (file) {
+      let title = name;
+      try { title = JSON.parse(readFileSync(join(dir, name, 'storyboard.json'), 'utf8')).title || name; } catch { /* keep the folder name */ }
+      const stat = statSync(file);
       out.push({project: name, title, file: relative(rootDir, file).split('\\').join('/'), bytes: stat.size, modified: stat.mtimeMs, kind: file.endsWith('final.mp4') ? 'final' : 'cut'});
+    }
+    const generated = join(dir, name, 'generated');
+    if (existsSync(generated)) {
+      for (const clip of readdirSync(generated)) {
+        if (!clip.endsWith('.mp4')) continue;
+        const clipFile = join(generated, clip);
+        const stat = statSync(clipFile);
+        let title = clip.replace(/\.mp4$/, '');
+        try {
+          const meta = JSON.parse(readFileSync(join(generated, clip.replace(/\.mp4$/, '.json')), 'utf8'));
+          title = meta.prompt ? `${meta.label || 'AI clip'}: ${String(meta.prompt).slice(0, 60)}` : (meta.label || title);
+        } catch { /* the file name is enough */ }
+        out.push({project: name, title, file: relative(rootDir, clipFile).split('\\').join('/'), bytes: stat.size, modified: stat.mtimeMs, kind: 'generated'});
+      }
+    }
   }
   const extra = join(projectsDir({rootDir}), 'finished');
   if (existsSync(extra)) {

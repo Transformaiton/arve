@@ -1,5 +1,12 @@
 {
-  "_about": "Copy to settings/user.json (git-ignored) and change what you like. Only the keys you set override settings/defaults.json. projectsDir is the folder all video projects are saved in. Leave it out to keep them in projects/ inside ARVE. An update never deletes that folder.",
+  "_about": "Copy to settings/user.json (git-ignored) and change what you like. Only the keys you set override settings/defaults.json. projectsDir is the folder all video projects are saved in. Leave it out to keep them in projects/ inside ARVE. An update never deletes that folder. engines holds your own video-engine keys. Leave them empty here. A Google AI Pro plan cannot be connected directly. It includes $10 a month of API credit, which you claim in AI Studio on a personal Gmail account.",
+  "engines": {
+    "selected": "higgsfield",
+    "higgsfield": {"keyId": "", "secret": "", "model": "bytedance/seedance-2.5/text-to-video"},
+    "kie": {"key": "", "model": "kling-4.0/reference-to-video"},
+    "muapi": {"key": "", "model": "magi-2-text-to-video"},
+    "gemini": {"key": "", "model": "gemini-omni-1.2-flash"}
+  },
   "projectsDir": "",
   "agent": "",
   "me": {

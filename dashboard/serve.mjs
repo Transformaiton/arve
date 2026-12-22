@@ -47,6 +47,7 @@ import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product s
 import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
 import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, or a note the open agent applies
 import {beginImport, importJob, listFinished, looseVideos, prepareEdit, setTheme} from '../pipeline/import-video.mjs';
+import {publicEngines, readEngines} from '../arve/engines/user-keys.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style', 'arve'];   // ARVE: logo, shell and credits assets
@@ -623,11 +624,15 @@ function api(req, res, path) {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     return replyEditor(res, () => ({apply: startApply(project)}));
   }
-  if (req.method === 'GET' && path === '/api/settings') return sendJson(res, 200, readSettingsSafe());   // settings/defaults.json + settings/user.json
+  if (req.method === 'GET' && path === '/api/settings') {
+    const body = readSettingsSafe();
+    if (body.engines) body.engines = publicEngines(readEngines());
+    return sendJson(res, 200, body);
+  }
   if (req.method === 'GET' && path === '/api/projects') {
     const dir = join(root, 'projects');
     const names = existsSync(dir) ? readdirSync(dir).filter(n => /^[a-z0-9-]+$/.test(n) && existsSync(join(dir, n, 'storyboard.json'))) : [];
-    return sendJson(res, 200, names.map(name => {
+    const listed = names.map(name => {
       try {
         const s = JSON.parse(readFileSync(join(dir, name, 'storyboard.json'), 'utf8')), modified = statSync(join(dir, name, 'storyboard.json')).mtimeMs, video = versions(name), marks = readReview(root, name).marks;
         const archived = existsSync(join(dir, name, 'archived.json'));      // tests and theme trials: folded away in My videos
@@ -637,7 +642,18 @@ function api(req, res, path) {
         return {name, title: s.title, modified, archived, shots: s.shots.length, usable: s.shots.filter(x => x.candidates?.some(c => c.status === 'usable')).length, review};
       }
       catch (error) { return {name, error: error.message}; }
-    }));
+    });
+    const known = new Set(names);
+    const generatedOnly = existsSync(dir) ? readdirSync(dir).flatMap(name => {
+      if (!/^[a-z0-9-]+$/.test(name) || known.has(name)) return [];
+      const folder = join(dir, name, 'generated');
+      if (!existsSync(folder)) return [];
+      const clips = readdirSync(folder).filter(file => file.endsWith('.mp4'));
+      if (!clips.length) return [];
+      const file = join(folder, clips[0]);
+      return [{name, title: name, modified: statSync(file).mtimeMs, generated: true, file: file.slice(root.length + 1).split('\\').join('/'), review: {video: true, versions: clips.length, marks: 0, open: 0, final: true, working: [], failed: 0}}];
+    }) : [];
+    return sendJson(res, 200, [...listed, ...generatedOnly]);
   }
   // The review page: a project's marks (plain file, projects/<name>/review.json) and thumbnails of its finished video.
   const review = /^\/api\/projects\/([a-z0-9-]+)\/(review|review\/marks|review\/marks\/(m\d+)|review\/marks\/(m\d+)\/apply|review\/shots|review\/undo|thumbnails)$/.exec(path);

@@ -75,6 +75,6 @@ button.arve-footer-update,.arve-footer button.arve-footer-update{padding:8px 14p
 .arve-choice b{display:block}
 .arve-choice small{color:var(--muted,#a39cd6)}
 .arve-field{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:13px;font-weight:700}
-.arve-field input{padding:8px 10px;border-radius:10px;border:1px solid var(--line,#33287a);background:var(--ink,#0c0820);color:var(--cream,#efeaff);font:14px/1.3 "Dash Text",system-ui,sans-serif;font-weight:500}
+.arve-field input,.arve-field select,.arve-field textarea{padding:8px 10px;border-radius:10px;border:1px solid var(--line,#33287a);background:var(--ink,#0c0820);color:var(--cream,#efeaff);font:14px/1.3 "Dash Text",system-ui,sans-serif;font-weight:500}
 .arve-status{min-height:1.2em;font-size:13px;color:var(--accent,#3dffa8)}
 .arve-hero-logo{width:84px;height:84px;border-radius:22px;display:block;margin-bottom:8px}
