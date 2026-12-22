@@ -110,7 +110,7 @@ async function review(name) {
   // ----- timeline -----
   const rows = [];       // {id, label, height, el}
   const row = (id, label, height, cls = '') => { const el = h('div', {class: `row ${cls}`, 'data-lane': id, style: `height:${height}px`}); rows.push({id, label, height, el}); return el; };
-  const ruler = row('ruler', '', 22, 'ruler'), secRow = row('sections', 'Sections', 92), markRow = row('marks', 'Marks', 17);
+  const ruler = row('ruler', '', 22, 'ruler'), secRow = row('sections', 'Sections', 108), markRow = row('marks', 'Marks', 17);
   const tip = i => `${i.label} · ${i.point ? secs(i.at) : `${secs(i.start)}–${secs(i.end)}`} s${i.detail ? ' · ' + i.detail : ''}`;
   for (const lane of lanes) {
     // Things that overlap in time (two graphics at once) go on rows of their own.
@@ -345,7 +345,7 @@ async function review(name) {
     if (!state.versions.length) return;
     const closed = [0.8, 3.0, 5.0, 5.4];
     const times = sections.map(s => closed.find(time => time >= s.start && time < s.end) ?? Math.round((s.start + Math.min(0.4, (s.end - s.start) / 2)) * 100) / 100);
-    try { const {thumbs} = await send('POST', api + 'thumbnails', {file: state.version, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i >= 0 && t.url) secEls[i].style.backgroundImage = `url("${t.url}")`; }); } catch (error) { console.warn('Thumbnails:', error.message); }
+    try { const {thumbs} = await send('POST', api + 'thumbnails', {file: state.version, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i < 0 || !t.url) return; let img = secEls[i].querySelector('.sec-thumb'); if (!img) { img = h('img', {class: 'sec-thumb', alt: ''}); secEls[i].prepend(img); } img.src = t.url; }); } catch (error) { console.warn('Thumbnails:', error.message); }
   }
 
   // ----- keys -----
@@ -421,7 +421,8 @@ async function review(name) {
     const drawApplied = () => {
       const overlays = storyboard.overlays || [];
       applied.replaceChildren(...overlays.map((item, index) => {
-        const li = h('li', {}, `${item.piece} · ${Number(item.start).toFixed(1)}–${Number(item.end).toFixed(1)} s `);
+        const label = item.name || String(item.piece || '').split('/').pop().replace(/-/g, ' ').replace(/^./, ch => ch.toUpperCase());
+        const li = h('li', {}, `${label} · ${Number(item.start).toFixed(1)}–${Number(item.end).toFixed(1)} s `);
         const expand = h('button', {type: 'button'}, 'Expand');
         expand.addEventListener('click', async () => {
           const next = sections.find(section => section.start >= item.end - 0.05) || sections.at(-1);

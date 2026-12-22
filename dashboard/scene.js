@@ -24,11 +24,17 @@ if (scene) {
   player.addEventListener('loadedmetadata', () => { player.currentTime = at; });
 }
 
+function friendlyName(item) {
+  if (item.name) return item.name;
+  const id = String(item.piece || '').split('/').pop().replace(/-/g, ' ');
+  return id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Item';
+}
+
 function showApplied() {
   const applied = (story.overlays || []).filter(item => scene && item.start < scene.end && item.end > scene.start);
   document.getElementById('applied').replaceChildren(...applied.map(item => {
     const li = document.createElement('li');
-    li.textContent = `${item.piece} · ${item.start.toFixed(1)}–${item.end.toFixed(1)} s`;
+    li.textContent = `${friendlyName(item)} · ${item.start.toFixed(1)}–${item.end.toFixed(1)} s`;
     return li;
   }));
 }

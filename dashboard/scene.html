@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="video.css">
 </head>
-<body>
+<body class="video-shell">
 <main class="video-page">
   <header class="video-bar">
     <a id="back" href="/dashboard/">Video</a>
@@ -16,12 +16,14 @@
   </header>
   <p id="status" class="arve-status">Drag a style item onto the scene to add it.</p>
   <div class="video-layout">
-    <section>
+    <section class="editor-stage">
       <div id="drop" class="scene-drop scene-stage">
         <div class="preview-frame"><video id="player" playsinline></video></div>
       </div>
-      <h2>On this scene</h2>
-      <ol id="applied"></ol>
+      <div class="scene-rail">
+        <h2>On this scene</h2>
+        <ol id="applied"></ol>
+      </div>
     </section>
     <aside id="panel" class="edit-panel" aria-label="Styles and effects"></aside>
   </div>
