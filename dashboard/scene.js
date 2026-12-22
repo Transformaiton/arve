@@ -30,15 +30,68 @@ function friendlyName(item) {
   return id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Item';
 }
 
+let selected = -1;
+
+function sceneItems() {
+  return (story.overlays || []).map((item, index) => ({item, index})).filter(({item}) => scene && item.start < scene.end && item.end > scene.start);
+}
+
+function itemDetail(item) {
+  const props = item.props || {};
+  const words = ['text', 'label', 'value', 'topLeft', 'topRight', 'bottomLeft', 'bottomRight']
+    .map(key => props[key])
+    .filter(Boolean)
+    .map(value => String(value).replace(/\s+/g, ' ').trim());
+  const piece = item.piece || 'Item';
+  return words.length ? `${piece} · ${words.join(' · ')}` : piece;
+}
+
+function showEditor() {
+  const form = document.getElementById('item-edit');
+  const entry = sceneItems().find(({index}) => index === selected);
+  form.hidden = !entry;
+  if (!entry) return;
+  document.getElementById('item-edit-name').textContent = friendlyName(entry.item);
+  document.getElementById('item-edit-detail').textContent = itemDetail(entry.item);
+  document.getElementById('item-start').value = String(entry.item.start);
+  document.getElementById('item-end').value = String(entry.item.end);
+}
+
 function showApplied() {
-  const applied = (story.overlays || []).filter(item => scene && item.start < scene.end && item.end > scene.start);
-  document.getElementById('applied').replaceChildren(...applied.map(item => {
+  document.getElementById('applied').replaceChildren(...sceneItems().map(({item, index}) => {
     const li = document.createElement('li');
-    li.textContent = `${friendlyName(item)} · ${item.start.toFixed(1)}–${item.end.toFixed(1)} s`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = index === selected ? 'on' : '';
+    button.textContent = `${friendlyName(item)} · ${item.start.toFixed(1)}–${item.end.toFixed(1)} s`;
+    button.addEventListener('click', () => { selected = index; showApplied(); showEditor(); });
+    li.append(button);
     return li;
   }));
+  showEditor();
 }
+selected = sceneItems()[0]?.index ?? -1;
 showApplied();
+
+async function saveItem(remove = false) {
+  if (selected < 0) return;
+  const response = await fetch(`/api/projects/${project}/overlay-edit`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({
+    index: selected,
+    start: Number(document.getElementById('item-start').value),
+    end: Number(document.getElementById('item-end').value),
+    remove,
+  })});
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) { status.textContent = body.error || 'Could not update that item.'; return; }
+  story.overlays = body.overlays;
+  if (remove) selected = -1;
+  status.textContent = remove ? 'Removed from this scene. Making the video again…' : 'Timing saved. Making the video again…';
+  showApplied();
+  await fetch(`/api/projects/${project}/render`, {method: 'POST'});
+}
+
+document.getElementById('item-edit').addEventListener('submit', event => { event.preventDefault(); saveItem(false); });
+document.getElementById('item-remove').addEventListener('click', () => saveItem(true));
 
 const drop = document.getElementById('drop');
 drop.addEventListener('dragover', event => { event.preventDefault(); drop.classList.add('over'); });

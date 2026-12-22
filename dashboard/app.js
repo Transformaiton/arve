@@ -107,7 +107,7 @@ function pieceCard(category, item) {
   const media = h('div', {class: 'media', style: item.over || item.tall ? '--ratio:9/16' : null}, under, layer);   // tall: a full-frame portrait card with its own background
   const card = h('button', {class: 'card', onclick: () => openModal(category, item)}, media, cardText(item.name, item.piece, item.description, item.shared ? `${item.group} · shared` : item.group));
   card.style.setProperty('--ratio', item.over || item.tall ? '9/16' : '1');
-  const thumb = h('img', {alt: '', loading: 'lazy', style: 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover'});
+  const thumb = h('img', {alt: '', loading: 'lazy', style: 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#120c2e'});
   const wait = h('span', {class: 'wait'}, 'Loading…');
   layer.append(wait, thumb);
   thumb.addEventListener('load', () => { wait.hidden = true; });

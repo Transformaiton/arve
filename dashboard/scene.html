@@ -23,6 +23,16 @@
       <div class="scene-rail">
         <h2>On this scene</h2>
         <ol id="applied"></ol>
+        <form id="item-edit" class="item-edit" hidden>
+          <p id="item-edit-name">Selected item</p>
+          <p id="item-edit-detail" class="item-detail"></p>
+          <label>Starts <input id="item-start" type="number" step="0.1" min="0"></label>
+          <label>Ends <input id="item-end" type="number" step="0.1" min="0"></label>
+          <div class="item-edit-actions">
+            <button type="submit">Save timing</button>
+            <button type="button" id="item-remove">Remove</button>
+          </div>
+        </form>
       </div>
     </section>
     <aside id="panel" class="edit-panel" aria-label="Styles and effects"></aside>

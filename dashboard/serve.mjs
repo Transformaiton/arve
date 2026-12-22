@@ -524,6 +524,27 @@ function api(req, res, path) {
       sendJson(res, 200, {overlays: story.overlays});
     });
   }
+  const overlayEditPath = /^\/api\/projects\/([a-z0-9-]+)\/overlay-edit$/.exec(path);
+  if (overlayEditPath && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const project = overlayEditPath[1];
+    return body(req, res, 2000, ({index, start, end, remove} = {}) => {
+      const file = join(root, 'projects', project, 'storyboard.json');
+      const story = JSON.parse(readFileSync(file, 'utf8'));
+      const item = story.overlays?.[index];
+      if (!item) return sendJson(res, 404, {error: 'That item is not on the scene.'});
+      if (remove) story.overlays.splice(index, 1);
+      else {
+        const nextStart = Number.isFinite(Number(start)) ? Number(start) : item.start;
+        const nextEnd = Number.isFinite(Number(end)) ? Number(end) : item.end;
+        if (!(nextEnd > nextStart)) return sendJson(res, 400, {error: 'The end needs to be after the start.'});
+        item.start = nextStart;
+        item.end = nextEnd;
+      }
+      writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+      sendJson(res, 200, {overlays: story.overlays});
+    });
+  }
   const expandPath = /^\/api\/projects\/([a-z0-9-]+)\/overlay-expand$/.exec(path);
   if (expandPath && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});

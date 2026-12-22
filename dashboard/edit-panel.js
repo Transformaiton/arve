@@ -80,9 +80,37 @@ export async function mountEditPanel(root, {theme, onTheme} = {}) {
       });
       return card;
     }));
+    fitCompleteRows();
+  }
+
+  let fitting = false;
+  function fitCompleteRows() {
+    if (fitting) return;
+    fitting = true;
+    items.style.maxHeight = '';
+    const cards = [...items.querySelectorAll('.edit-item')];
+    if (!cards.length) { fitting = false; return; }
+    const limit = root.getBoundingClientRect().bottom - 8;
+    const rows = [];
+    for (const card of cards) {
+      const box = card.getBoundingClientRect();
+      const row = rows.find(entry => Math.abs(entry.top - box.top) < 4);
+      if (row) row.bottom = Math.max(row.bottom, box.bottom);
+      else rows.push({top: box.top, bottom: box.bottom});
+    }
+    let fitBottom = 0;
+    for (const row of rows) {
+      if (row.bottom <= limit + 1) fitBottom = row.bottom;
+      else break;
+    }
+    const top = items.getBoundingClientRect().top;
+    if (fitBottom > top) items.style.maxHeight = `${Math.floor(fitBottom - top)}px`;
+    fitting = false;
   }
 
   await drawStyles();
   await drawItems();
+  fitCompleteRows();
+  new ResizeObserver(() => fitCompleteRows()).observe(root);
   return {theme: () => current};
 }

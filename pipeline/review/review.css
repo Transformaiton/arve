@@ -41,7 +41,7 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 #app{display:grid;grid-template-columns:var(--stage) minmax(0,1fr);min-height:0}
 #stage{display:flex;flex-direction:column;background:#08061a;border-right:1px solid var(--line);min-height:0}
 #screen{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
-#video{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;object-fit:contain;background:#08061a;display:block;cursor:pointer}
+#video{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;object-fit:contain;object-position:center center;background:#000;border:1px solid #33287a;border-radius:12px;display:block;cursor:pointer}
 #novideo{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:30px;color:var(--muted);font-size:14px}
 #novideo code{display:block;margin-top:10px;color:var(--cream)}
 #now{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);padding:5px 10px;border-radius:8px;background:#08061acc;font:600 12px "Dash Text";color:var(--cream);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -106,15 +106,15 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 .tick{position:absolute;top:0;bottom:0;border-left:1px solid #33287a;padding-left:4px;font:500 10px/20px "Dash Mono";color:var(--muted);pointer-events:none}
 .tick.minor{border-left-color:#2a2062;top:12px}
 .sec{position:absolute;top:4px;bottom:4px;border-radius:8px;border:1px solid var(--line);background:#120c2e;overflow:hidden;cursor:pointer;box-sizing:border-box;padding:0;text-align:left}
-.sec .sec-thumb{position:absolute;left:4px;top:4px;bottom:4px;height:calc(100% - 8px);width:auto;aspect-ratio:9/16;object-fit:cover;border-radius:4px;background:#08061a}
-.sec::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#08061a00 42px,#08061acc 78%)}
+.sec .sec-thumb{position:absolute;left:6px;top:6px;height:calc(100% - 12px);width:auto;max-width:46%;aspect-ratio:9/16;object-fit:contain;object-position:center;border-radius:6px;background:#08061a;box-shadow:0 0 0 1px #0008}
+.sec::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0 72px,#120c2ef2 72px)}
 .sec:hover{border-color:var(--cyan)}
 .sec.current{border-color:var(--cream)}
 .sec.selected{border-color:var(--coral);box-shadow:0 0 0 2px var(--coral)}
-.sec .txt{position:absolute;left:52px;right:4px;bottom:4px;z-index:1;display:flex;flex-direction:column;gap:1px;min-width:0;pointer-events:none}
+.sec .txt{position:absolute;left:78px;right:6px;bottom:10px;z-index:1;display:flex;flex-direction:column;gap:1px;min-width:0;pointer-events:none}
 .sec .txt b{font:700 11.5px/1.15 "Dash Text";color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sec .txt span{font:500 10px/1.2 "Dash Mono";color:var(--yellow);white-space:nowrap;overflow:hidden}
-.sec .job{position:absolute;left:5px;top:5px;z-index:1;font:600 9px/1 "Dash Text";letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--cream);padding:3px 5px;border-radius:4px;pointer-events:none;max-width:calc(100% - 10px);overflow:hidden}
+.sec .job{position:absolute;left:78px;top:8px;z-index:1;font:600 9px/1 "Dash Text";letter-spacing:.08em;text-transform:uppercase;color:var(--ink);background:var(--cream);padding:3px 5px;border-radius:4px;pointer-events:none;max-width:calc(100% - 86px);overflow:hidden}
 .sec .n{position:absolute;right:5px;top:5px;z-index:1;font:500 10px/1 "Dash Mono";color:var(--ink);background:var(--yellow);padding:3px 5px;border-radius:999px;pointer-events:none}
 .item{position:absolute;top:3px;height:14px;border-radius:4px;background:var(--c,var(--cyan));color:var(--ink);font:600 10px/14px "Dash Mono";padding:0 4px;white-space:nowrap;overflow:hidden;box-sizing:border-box;min-width:2px;cursor:pointer}
 .item:hover{filter:brightness(1.2);z-index:2}
