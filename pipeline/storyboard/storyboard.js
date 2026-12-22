@@ -393,7 +393,13 @@ async function board() {
     else if (make && make.code === 0) lines.push(h('b', {}, 'Your video is ready. '), h('a', {href: `/pipeline/review/?project=${project}`}, 'Watch it →'));
     else if (make && make.qa === 'FAIL') {
       lines.push(h('b', {}, 'Your video is made. '), h('a', {href: `/pipeline/review/?project=${project}`}, 'Watch it →'));
-      window.arveTellAlo?.(`The video is made, but the quality check found problems. I can help fix them.${qaNotes ? '\n' + qaNotes : ''}`);
+      const plain = (qaReport?.issues || []).map(issue => {
+        if (issue.check === 'captions-heard') return 'Some captions do not match the words that are spoken.';
+        if (issue.check === 'text-safe-zone') return 'Some words sit under the app buttons or the top bar.';
+        if (issue.check === 'text-size') return 'Some words are too small to read on a phone.';
+        return 'Something in the video needs a look.';
+      }).filter((line, index, all) => all.indexOf(line) === index);
+      window.arveTellAlo?.(`The video is made, but a few things need a fix.\n${plain.join('\n')}\nI can help fix them.`);
     }
     else if (make && make.code !== 0) {
       lines.push(h('b', {}, 'The video did not finish. '), 'Alo has the details.');

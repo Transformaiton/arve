@@ -29,9 +29,10 @@ function row(video) {
 
 function finishedRow(item) {
   const li = document.createElement('li');
-  const a = document.createElement('a');
-  a.className = 'vid';
-  a.href = item.project ? `/pipeline/review/?project=${encodeURIComponent(item.project)}` : '/' + item.file;
+  li.className = 'play-card';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'vid';
   const thumb = document.createElement('img');
   thumb.className = 'thumb';
   thumb.alt = '';
@@ -39,8 +40,18 @@ function finishedRow(item) {
   if (!item.thumb) thumb.hidden = true;
   const caption = document.createElement('b');
   caption.textContent = item.title;
-  a.append(thumb, caption);
-  li.append(a);
+  const hint = document.createElement('small');
+  hint.textContent = 'Play';
+  button.append(thumb, caption, hint);
+  button.addEventListener('click', () => {
+    const video = document.createElement('video');
+    video.controls = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.src = '/' + item.file;
+    li.replaceChildren(video, caption);
+  });
+  li.append(button);
   return li;
 }
 

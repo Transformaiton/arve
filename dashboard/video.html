@@ -10,16 +10,17 @@
 <body>
 <main class="video-page">
   <header class="video-bar">
-    <a href="/dashboard/">← Library</a>
+    <a href="/dashboard/">Library</a>
     <h1 id="title">Video</h1>
-    <a class="arve-btn" id="timeline" href="#">Timeline</a>
+    <a class="timeline-btn" id="timeline" href="#">Timeline</a>
   </header>
-  <p id="status" class="arve-status"></p>
+  <p id="status" class="arve-status">Choose a style to make the video. Then open a scene to edit it.</p>
   <div class="video-layout">
-    <section>
+    <section class="preview-col">
       <video id="player" controls playsinline></video>
       <h2>Scenes</h2>
-      <ol id="scenes" class="scene-list"></ol>
+      <p class="hint">Open a scene to edit it. Drag a style item onto a scene to add it.</p>
+      <ol id="scenes" class="filmstrip"></ol>
     </section>
     <aside id="panel" class="edit-panel" aria-label="Styles and effects"></aside>
   </div>

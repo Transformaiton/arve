@@ -6,6 +6,21 @@ const scenesEl = document.getElementById('scenes');
 const player = document.getElementById('player');
 document.getElementById('timeline').href = `/pipeline/review/?project=${encodeURIComponent(project)}`;
 
+function plainIssues(issues) {
+  return (issues || []).map(issue => {
+    if (issue.check === 'captions-heard') return 'Some captions do not match the words that are spoken.';
+    if (issue.check === 'text-safe-zone') return 'Some words sit under the app buttons or the top bar.';
+    if (issue.check === 'text-size') return 'Some words are too small to read on a phone.';
+    return issue.msg;
+  }).filter((line, index, all) => all.indexOf(line) === index);
+}
+
+async function applyItem(scene, item) {
+  const response = await fetch(`/api/projects/${project}/overlay`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({...item, scene: scene.id, start: scene.start, end: scene.end})});
+  const body = await response.json().catch(() => ({}));
+  status.textContent = response.ok ? `${item.name || item.piece} is on ${scene.title || scene.id}.` : (body.error || 'Could not add that.');
+}
+
 async function loadBoard() {
   const story = await (await fetch(`/projects/${project}/storyboard.json`, {cache: 'no-store'})).json();
   document.getElementById('title').textContent = story.title || project;
@@ -19,23 +34,22 @@ async function loadBoard() {
     const li = document.createElement('li');
     li.className = 'scene-drop';
     li.dataset.scene = scene.id;
-    const img = document.createElement('img');
-    img.alt = '';
-    img.src = `/api/library-thumb?project=${encodeURIComponent(project)}&at=${encodeURIComponent(String(scene.start + 0.2))}`;
     const link = document.createElement('a');
     link.href = `/dashboard/scene.html?project=${encodeURIComponent(project)}&scene=${encodeURIComponent(scene.id)}`;
-    link.textContent = `${index + 1}. ${scene.title || scene.id}`;
-    li.append(img, link);
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = `/api/library-thumb?project=${encodeURIComponent(project)}&at=${encodeURIComponent(String(Math.min(scene.end - 0.05, scene.start + 0.4)))}`;
+    const label = document.createElement('span');
+    label.textContent = `${index + 1}. ${scene.title || scene.id}`;
+    link.append(img, label);
+    li.append(link);
     li.addEventListener('dragover', event => { event.preventDefault(); li.classList.add('over'); });
     li.addEventListener('dragleave', () => li.classList.remove('over'));
-    li.addEventListener('drop', async event => {
+    li.addEventListener('drop', event => {
       event.preventDefault();
       li.classList.remove('over');
       const item = JSON.parse(event.dataTransfer.getData('application/json') || '{}');
-      if (!item.piece) return;
-      const response = await fetch(`/api/projects/${project}/overlay`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({...item, scene: scene.id, start: scene.start, end: scene.end})});
-      const body = await response.json().catch(() => ({}));
-      status.textContent = response.ok ? `${item.name || item.piece} is on ${scene.title || scene.id}.` : (body.error || 'Could not apply that.');
+      if (item.piece) applyItem(scene, item);
     });
     return li;
   }));
@@ -43,7 +57,7 @@ async function loadBoard() {
 }
 
 async function chooseStyle(theme) {
-  status.textContent = `Making the video in ${theme}…`;
+  status.textContent = `Making the video in the ${theme} style…`;
   await fetch(`/api/projects/${project}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme})});
   const response = await fetch(`/api/projects/${project}/render`, {method: 'POST'});
   const body = await response.json().catch(() => ({}));
@@ -53,10 +67,10 @@ async function chooseStyle(theme) {
     if (board.make?.running) { setTimeout(wait, 2000); return; }
     if (board.make?.qa === 'FAIL') {
       const qa = await fetch(`/projects/${project}/out/qa.json`, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
-      const lines = (qa?.issues || []).map(issue => `${issue.level || 'FAIL'}: ${issue.msg}`).join('\n');
-      window.arveTellAlo?.(`The video is made, but the quality check found problems. I can help fix them.${lines ? '\n' + lines : ''}`);
-      status.textContent = 'The video is made. Alo has the quality-check notes.';
-    } else status.textContent = 'The video is ready, divided into scenes.';
+      const lines = plainIssues(qa?.issues);
+      window.arveTellAlo?.(`The video is made, but a few things need a fix.\n${lines.join('\n')}\nI can help fix them.`);
+      status.textContent = 'The video is made. Alo has the notes.';
+    } else status.textContent = 'The video is ready. Open a scene to edit it.';
     player.src = `/projects/${project}/out/cut.mp4?v=${Date.now()}`;
     loadBoard().catch(() => {});
   };

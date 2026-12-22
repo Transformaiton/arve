@@ -1,5 +1,5 @@
 /* The review page. Colours and fonts come from /dashboard/style.css (the same dark dashboard look). */
-body.review{height:100vh;overflow:hidden;display:grid;grid-template-rows:54px minmax(0,1fr);--violet:#b06bff;--stage:clamp(340px,calc((100vh - 54px - 96px)*9/16),46vw)}
+body.review{height:calc(100vh - 56px);overflow:hidden;display:grid;grid-template-rows:54px minmax(0,1fr);--violet:#b06bff;--stage:clamp(340px,calc((100vh - 110px - 96px)*9/16),46vw)}
 body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-rows:54px auto}
 .review [hidden]{display:none!important}
 .review button,.review select,.review textarea,.review input{font:inherit;color:inherit}
@@ -18,7 +18,7 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 .field{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12.5px;white-space:nowrap}
 .pill{font:500 12px "Dash Mono";color:var(--yellow);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
 
-#bar{display:flex;align-items:center;gap:16px;padding:0 18px;background:var(--navy);border-bottom:1px solid var(--line);min-width:0}
+#bar{display:flex;align-items:center;gap:16px;padding:0 280px 0 18px;background:var(--navy);border-bottom:1px solid var(--line);min-width:0}
 #bar .back,#bar .link{color:var(--cyan);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
 #bar .what{display:flex;align-items:baseline;gap:12px;min-width:0}
 #bar .what b{font:750 19px/1.1 "Dash Text";letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -360,10 +360,33 @@ function sendStill(res, video, target, at) {
   };
   try { if (statSync(target).mtimeMs >= made) return send(); } catch { /* make it */ }
   const tmp = `${target}.${process.pid}.jpg`;
-  const grab = seconds => execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(seconds), '-i', video, '-frames:v', '1', '-vf', 'scale=240:-2', '-q:v', '5', tmp], {timeout: 20000, windowsHide: true}, error => {
+  const grab = seconds => execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(seconds), '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', '-q:v', '4', tmp], {timeout: 20000, windowsHide: true}, error => {
     if (error && seconds > 0.2) return grab(0.2);
     if (error) { sendJson(res, 500, {error: 'Could not make a thumbnail.'}); return; }
-    try { renameSync(tmp, target); send(); } catch { sendJson(res, 500, {error: 'Could not save the thumbnail.'}); }
+    const fill = `from PIL import Image
+im = Image.open(${JSON.stringify(tmp)}).convert('RGB')
+w, h = im.size
+def blank(y):
+    px = [im.getpixel((x, y)) for x in range(0, w, 4)]
+    light = sum(1 for r, g, b in px if (r + g + b) / 3 > 210)
+    return light > len(px) * 0.72
+rows = [y for y in range(h) if not blank(y)]
+if rows and rows[-1] - rows[0] < h * 0.72:
+    im = im.crop((0, rows[0], w, rows[-1] + 1))
+w, h = im.size
+target_h = int(w * 16 / 9)
+if h < target_h:
+    target_w = int(h * 9 / 16)
+    left = max(0, (w - target_w) // 2)
+    im = im.crop((left, 0, left + target_w, h))
+else:
+    top = max(0, (h - target_h) // 2)
+    im = im.crop((0, top, w, top + target_h))
+im.resize((360, 640)).save(${JSON.stringify(tmp)}, quality=86)
+`;
+    execFile('python3', ['-c', fill], {timeout: 15000, windowsHide: true}, () => {
+      try { renameSync(tmp, target); send(); } catch { sendJson(res, 500, {error: 'Could not save the thumbnail.'}); }
+    });
   });
   grab(Math.max(0, at));
 }
@@ -425,7 +448,7 @@ function api(req, res, path) {
     if (!/^[a-z0-9-]+$/.test(project)) return sendJson(res, 400, {error: 'Unknown video.'});
     const video = ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
     if (!video) return sendJson(res, 404, {error: 'No video yet.'});
-    return sendStill(res, video, join(root, 'projects', project, 'thumbnails', `lib-${Math.round(at * 100)}.jpg`), at);
+    return sendStill(res, video, join(root, 'projects', project, 'thumbnails', `fill-${Math.round(at * 100)}.jpg`), at);
   }
   if (req.method === 'GET' && path === '/api/finished-thumb') {
     const url = new URL(req.url, 'http://localhost');
@@ -433,7 +456,7 @@ function api(req, res, path) {
     const video = resolve(root, file);
     if (!video.startsWith(root + sep) || !existsSync(video) || !/\.(mp4|mov|webm)$/i.test(video)) return sendJson(res, 404, {error: 'No video.'});
     const at = 3;
-    return sendStill(res, video, join(dirname(video), 'thumbnails', `${file.split('/').pop()}.3s.jpg`), at);
+    return sendStill(res, video, join(dirname(video), 'thumbnails', `${file.split('/').pop()}.fill3.jpg`), at);
   }
   if (req.method === 'GET' && path === '/api/arve/piece-thumb') {
     const url = new URL(req.url, 'http://localhost');

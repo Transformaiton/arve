@@ -10,17 +10,17 @@
 <body>
 <main class="video-page">
   <header class="video-bar">
-    <a id="back" href="/dashboard/">← Video</a>
+    <a id="back" href="/dashboard/">Video</a>
     <h1 id="title">Scene</h1>
-    <a class="arve-btn" id="timeline" href="#">Timeline</a>
+    <a class="timeline-btn" id="timeline" href="#">Timeline</a>
   </header>
-  <p id="status" class="arve-status"></p>
+  <p id="status" class="arve-status">Drag a style item onto the scene to add it.</p>
   <div class="video-layout">
     <section>
-      <div id="drop" class="scene-drop">
+      <div id="drop" class="scene-drop scene-stage">
         <video id="player" controls playsinline></video>
-        <p>Drag a style item onto this scene.</p>
       </div>
+      <h2>On this scene</h2>
       <ol id="applied"></ol>
     </section>
     <aside id="panel" class="edit-panel" aria-label="Styles and effects"></aside>

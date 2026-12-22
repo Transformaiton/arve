@@ -30,7 +30,7 @@ try {
   run('ffmpeg', ['-v', 'error', '-y', '-i', resolve(video), '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30', '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', join(dir, 'footage.mp4')], 'Preparing the footage');
   run(effectsPython(), [join(root, 'pipeline/faces.py'), join(dir, 'footage.mp4'), join(dir, 'faces.json'), join(root, 'library/models/yunet/face_detection_yunet_2026may.onnx')], 'Face detection');
   if (words) copyFileSync(resolve(words), join(dir, 'words.json'));
-  else transcribe(join(dir, 'footage.mp4'), join(dir, 'words.json'));      // locally, with faster-whisper
+  else transcribe(join(dir, 'footage.mp4'), join(dir, 'words.json'), {clean: true});      // same listen the quality check uses, so captions match the words
   const faces = JSON.parse(readFileSync(join(dir, 'faces.json'), 'utf8')), file = join(dir, 'storyboard.json');
   // How bright is the picture where the captions sit (a white top, a pale wall)? White letters with no box of their own
   // need a contrast of 3:1, which fails once the background's relative luminance passes 0.3. Measured twice a second on

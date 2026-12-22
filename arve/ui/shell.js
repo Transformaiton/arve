@@ -375,6 +375,7 @@ function openChat(seed) {
       h('textarea', {id: 'arve-input', placeholder: 'Ask how to add a video', required: true}),
       h('button', {class: 'arve-btn', type: 'submit', id: 'arve-send'}, 'Send')),
   ));
+  if (!state.chat.length) state.chat.push({role: 'assistant', content: 'I can help you import a video, choose a style, or fix a problem with the edit.'});
   renderChat();
   if (seed) document.getElementById('arve-input').value = seed;
   document.getElementById('arve-input').focus();
@@ -504,6 +505,7 @@ function mount() {
         h('img', {alt: '', src: '/arve/branding/icon-64.png'}), 'Ask Alo'),
       h('a', {class: 'arve-btn ghost', href: '/dashboard/'}, 'Home'));
     document.body.append(dock);
+    document.body.classList.add('arve-has-bar');
   }
   mountFooter();
   if (!state.data.settings.onboarded) showOnboarding();

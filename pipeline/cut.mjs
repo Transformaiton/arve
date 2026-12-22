@@ -32,8 +32,10 @@ export function measureLoudness(file, filters = [], target = '') {
   return JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1));
 }
 /** Transcribe a recording locally into {words: [{text, start, end}]}. */
-export function transcribe(video, output) {
-  const r = spawnSync(transcribePython(), [join(root, 'pipeline/transcribe.py'), video, output, transcribeModels()], {windowsHide: true, stdio: ['ignore', 'inherit', 'inherit']});
+export function transcribe(video, output, {clean = false} = {}) {
+  const args = [join(root, 'pipeline/transcribe.py'), video, output, transcribeModels()];
+  if (clean) args.push('--clean');
+  const r = spawnSync(transcribePython(), args, {windowsHide: true, stdio: ['ignore', 'inherit', 'inherit']});
   if (r.status !== 0) throw Error('Transcribing failed.');
 }
 
