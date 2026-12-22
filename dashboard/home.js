@@ -71,6 +71,20 @@ function empty(text) {
   return li;
 }
 
+document.getElementById('generate')?.addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const statusLine = document.getElementById('generate-status');
+  const data = Object.fromEntries(new FormData(form));
+  statusLine.textContent = 'Sending…';
+  const response = await fetch('/api/arve/engines/generate', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(data)});
+  const body = await response.json().catch(() => ({}));
+  statusLine.textContent = response.ok
+    ? `${body.label || 'Clip'} (${body.priceLabel || ''}) is queued in ${body.project}. It appears under Finished videos when the file is ready.`
+    : (body.error || 'Could not generate that clip.');
+  if (response.ok) load().catch(() => {});
+});
+
 document.getElementById('import-video').addEventListener('click', () => file.click());
 file.addEventListener('change', async () => {
   const picked = file.files?.[0];

@@ -9,6 +9,9 @@
   try {
     const projects = (await (await fetch('/api/projects')).json()).filter(p => !p.error).sort((a, b) => (b.modified ?? 0) - (a.modified ?? 0));
     const row = p => {
+      if (p.generated && p.file) {
+        return `<li data-status="final"><a class="vid done" href="/${esc(p.file)}"><b>${esc(p.title || p.name)}</b><small><span class="st"><i></i>AI clip</span></small></a></li>`;
+      }
       const ready = p.review?.video, open = p.review?.open ?? 0, final = Boolean(p.review?.final) && !open;
       const where = ready ? `/pipeline/review/?project=${p.name}` : `/pipeline/storyboard/?project=${p.name}`;
       // parts of the video Claude is changing right now (one per section, several at once: npm run patch)
