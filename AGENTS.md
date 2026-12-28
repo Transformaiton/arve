@@ -204,6 +204,10 @@ Also stop for things that cost money or publish something (paid voices, posting)
 7. After they approve: `npm run approve <name>`, then `npm run make <name>` — it ends with the quality check. Follow `skills/quality-check/SKILL.md`: on FAIL apply
    each fix to the storyboard and make again until it passes; open `out/qa.png` even on PASS.
 
+**From a folder of clips**
+
+Several clips become one video. Import the folder or the files (`Import clips` / `Import folder`, or `npm run assemble -- import <folder>`). The user sets the order by dragging clips, picks the finished length (keep the full length, 30 minutes, or 5 minutes) and an editing style. ARVE merges the clips into one source first, then scans and transcribes that one video: duplicates, bad parts, quiet stretches and bad camera shots come out. Show the tightened script (`projects/<name>/script.json`) so the user can uncheck lines. After they confirm it, write the storyboard and **stop** on the storyboard page until they approve. Do not edit each clip separately and join the finished videos afterward. A single imported file still follows the existing one-video path.
+
 **From footage (a talking head)**
 
 Given a reference video or image, analyze it visually first (a video frame by frame) and match its look; see

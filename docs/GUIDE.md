@@ -10,7 +10,7 @@ Everything beyond the README: more prompts, how a video gets made, the library, 
 
 Every video takes four steps.
 
-1. **Ask.** Tell Claude what you want (examples below).
+1. **Ask.** Tell Claude what you want (examples below). On the home page you can also **Import video** (one file), **Import clips** (several files) or **Import folder**. Several clips are joined into one video: set the order, the finished length and the style, review the tightened script, then approve the storyboard.
 2. **Approve the plan.** Claude sends a link to a **storyboard**: a phone-size preview, one panel per scene.
    👍 the scenes you like, press ✎ Change on the ones you don't and say why. When it looks right, press **Make my video**.
 3. **Fix.** Watch the video on its **review page**. Pause anywhere, type what's wrong (*"captions smaller"*), and press

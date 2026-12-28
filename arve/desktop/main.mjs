@@ -155,6 +155,21 @@ function wireFiles() {
     });
     return result.canceled ? null : result.filePaths[0];
   });
+  ipcMain.handle('arve-pick-videos', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import clips',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{name: 'Video', extensions: ['mp4', 'mov', 'mkv', 'webm', 'm4v']}],
+    });
+    return result.canceled ? [] : result.filePaths;
+  });
+  ipcMain.handle('arve-pick-folder', async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import a folder of clips',
+      properties: ['openDirectory'],
+    });
+    return result.canceled ? null : result.filePaths[0];
+  });
 }
 
 app.on('second-instance', () => { if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); } });

@@ -10,8 +10,14 @@
 <body>
 <aside id="sidebar">
   <a class="brand" href="/dashboard/"><span>AdvertiseRobot</span>ARVE</a>
-  <button type="button" class="arve-btn" id="import-video">Import video</button>
+  <div class="home-actions">
+    <button type="button" class="arve-btn" id="import-video">Import video</button>
+    <button type="button" class="arve-btn" id="import-clips">Import clips</button>
+    <button type="button" class="arve-btn" id="import-folder">Import folder</button>
+  </div>
   <input id="import-file" type="file" accept="video/*" hidden>
+  <input id="import-files" type="file" accept="video/*" multiple hidden>
+  <input id="import-dir" type="file" accept="video/*" webkitdirectory multiple hidden>
   <nav class="home-nav" aria-label="Pages">
     <a href="/dashboard/">Home</a>
     <a href="/dashboard/styles.html">Edit styles</a>

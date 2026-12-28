@@ -71,6 +71,7 @@ details.usage code{display:block;margin-top:8px;padding:10px 12px;background:var
 .style-tabs{display:flex;flex-direction:column;gap:4px}
 .style-tabs button{text-align:left;padding:8px 10px;border-radius:8px;border:0;background:transparent;color:var(--cream);font:600 14px/1.2 "Dash Text",system-ui,sans-serif}
 .style-tabs button[aria-pressed="true"]{background:var(--panel-2)}
+.home-actions{display:flex;flex-direction:column;gap:8px}
 .home-nav{display:flex;flex-direction:column;gap:6px}
 .home-nav a{color:var(--accent);font-weight:700;text-decoration:none}
 .edit-bar{display:flex;gap:8px;align-items:center;margin-top:8px}

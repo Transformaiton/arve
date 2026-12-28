@@ -181,7 +181,7 @@ const STEPS = [
     title: 'Import a video',
     body: () => h('div', {},
       h('h2', {}, 'Import a video'),
-      h('p', {}, 'Choose a video from your computer. It is copied into your ARVE library. You do not type a path.'),
+      h('p', {}, 'Choose one video, several clips, or a folder. One video opens on its own. Several clips are joined into one video after you set the order, the length and the style. You do not type a path.'),
       h('input', {id: 'arve-file', type: 'file', accept: 'video/*', style: 'display:none', onchange: onPickedFile}),
       h('button', {type: 'button', class: 'arve-btn', onclick: pickVideo}, 'Choose a video'),
       h('p', {id: 'arve-file-name', class: 'arve-status'}),
