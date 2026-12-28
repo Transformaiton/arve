@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clips · ARVE</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="assemble.css">
+</head>
+<body>
+<aside id="sidebar">
+  <a class="brand" href="/dashboard/"><span>AdvertiseRobot</span>ARVE</a>
+  <nav class="home-nav" aria-label="Pages">
+    <a href="/dashboard/">Home</a>
+    <a href="/dashboard/styles.html">Edit styles</a>
+  </nav>
+</aside>
+<main class="assemble-main">
+  <header class="hero">
+    <h1 id="title">Clips</h1>
+    <p id="tally">Loading…</p>
+  </header>
+  <p id="status" class="arve-status"></p>
+
+  <section id="order-step">
+    <h2>1. Put the clips in order</h2>
+    <p class="hint">Drag a clip onto another to change the order. ARVE joins them into one video before it edits.</p>
+    <ol id="clips" class="clip-list"></ol>
+  </section>
+
+  <section id="choice-step">
+    <h2>2. Length and style</h2>
+    <div class="choice-row" id="lengths">
+      <button type="button" data-length="keep">Keep the full length</button>
+      <button type="button" data-length="30m">30 minutes</button>
+      <button type="button" data-length="5m">5 minutes</button>
+    </div>
+    <label class="theme-label">Or type a length
+      <input id="length-typed" type="text" placeholder="12 minutes, 90s, 1:30, or keep">
+    </label>
+    <label class="theme-label">Editing style
+      <select id="theme"></select>
+    </label>
+    <button type="button" class="arve-btn" id="scan">Scan and write the script</button>
+  </section>
+
+  <section id="script-step" hidden>
+    <h2>3. Review the tightened script</h2>
+    <p class="hint">Uncheck a line to leave it out. Then ARVE cuts the joined video and opens the storyboard. The full video is made only after you approve that storyboard.</p>
+    <p id="script-meta" class="hint"></p>
+    <ol id="script" class="script-list"></ol>
+    <button type="button" class="arve-btn" id="prepare">Use this script</button>
+  </section>
+</main>
+<script type="module" src="assemble.js"></script>
+</body>
+</html>

@@ -29,7 +29,14 @@ try {
   // Fill a 9:16 frame: scale up to cover, crop the overflow.
   run('ffmpeg', ['-v', 'error', '-y', '-i', resolve(video), '-vf', 'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30', '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', join(dir, 'footage.mp4')], 'Preparing the footage');
   fillLetterbox(join(dir, 'footage.mp4'), run);
-  run(effectsPython(), [join(root, 'pipeline/faces.py'), join(dir, 'footage.mp4'), join(dir, 'faces.json'), join(root, 'library/models/yunet/face_detection_yunet_2026may.onnx')], 'Face detection');
+  const faced = spawnSync(effectsPython(), [join(root, 'pipeline/faces.py'), join(dir, 'footage.mp4'), join(dir, 'faces.json'), join(root, 'library/models/yunet/face_detection_yunet_2026may.onnx')], {windowsHide: true, stdio: 'inherit'});
+  if (faced.status !== 0) {
+    // A folder of clips can include B-roll with no face. Keep going with an empty track so the edit can still be made.
+    const probe = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'json', join(dir, 'footage.mp4')], {windowsHide: true, encoding: 'utf8'});
+    const duration = Number(JSON.parse(probe.stdout || '{}').format?.duration) || 0;
+    writeFileSync(join(dir, 'faces.json'), JSON.stringify({duration, fps: 30, width: 1080, height: 1920, track: [], bounds: {x: 0.3, y: 0.22, w: 0.4, h: 0.35}, noFace: true}));
+    console.log('No face found; graphics will use the middle of the frame as the keep-clear area.');
+  }
   if (words) copyFileSync(resolve(words), join(dir, 'words.json'));
   else transcribe(join(dir, 'footage.mp4'), join(dir, 'words.json'), {clean: true});      // same listen the quality check uses, so captions match the words
   const faces = JSON.parse(readFileSync(join(dir, 'faces.json'), 'utf8')), file = join(dir, 'storyboard.json');

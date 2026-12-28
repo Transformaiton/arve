@@ -30,7 +30,7 @@
 // Everything that writes checks the request came from a page of this server, and project names are plain folder names.
 import {createServer} from 'node:http';
 import {execFile, spawn} from 'node:child_process';
-import {createReadStream, statSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, appendFileSync, copyFileSync, rmSync, watch} from 'node:fs';
+import {createReadStream, createWriteStream, statSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, appendFileSync, copyFileSync, rmSync, watch} from 'node:fs';
 import {dirname, extname, join, normalize, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {linkProjectsDir, projectsDir} from '../pipeline/projects-dir.mjs';
@@ -47,6 +47,7 @@ import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product s
 import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
 import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, or a note the open agent applies
 import {beginImport, importJob, listFinished, looseVideos, prepareEdit, setTheme} from '../pipeline/import-video.mjs';
+import {addAssembleClip, assembleJob, beginAssemble, listClipFiles, readAssemble, readClips, readJson, saveScript, setAssembleChoices, setClipOrder, startPrepare, startScan} from '../pipeline/assemble.mjs';
 import {publicEngines, readEngines} from '../arve/engines/user-keys.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -371,6 +372,22 @@ function readRaw(req, limit) {
   });
 }
 
+function saveUpload(req, dest, limit) {
+  return new Promise((resolve, reject) => {
+    mkdirSync(dirname(dest), {recursive: true});
+    const out = createWriteStream(dest);
+    let size = 0, failed = false;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > limit && !failed) { failed = true; req.destroy(); out.destroy(); reject(new Error('That video is too large.')); }
+    });
+    req.pipe(out);
+    out.on('finish', () => { if (!failed) resolve(dest); });
+    out.on('error', reject);
+    req.on('error', reject);
+  });
+}
+
 function sendStill(res, video, target, at) {
   const made = statSync(video).mtimeMs;
   mkdirSync(dirname(target), {recursive: true});
@@ -455,9 +472,13 @@ function api(req, res, path) {
         if (saved.error) title = saved.title || title;
       } catch { /* no import record */ }
       const source = join(dir, name, 'footage.mp4');
+      const assembled = existsSync(join(dir, name, 'clips.json'));
+      const assemble = assembled ? (assembleJob(name) || readAssemble(name)) : null;
+      if (assemble?.title) title = assemble.title;
+      if (assemble?.state && !existsSync(join(dir, name, 'storyboard.json'))) state = assemble.state;
       if (state === 'ready') prepareEdit(name);
-      return {name, title, state, theme, error: job?.error || null, thumb: `/api/library-thumb?project=${name}&at=3`, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json'))};
-    }).filter(video => existsSync(join(dir, video.name, 'source.mp4')) || existsSync(join(dir, video.name, 'storyboard.json')));
+      return {name, title, state, theme, error: job?.error || assemble?.error || null, thumb: `/api/library-thumb?project=${name}&at=3`, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json')), assemble: assembled, assembleState: assemble?.state || null};
+    }).filter(video => existsSync(join(dir, video.name, 'source.mp4')) || existsSync(join(dir, video.name, 'storyboard.json')) || existsSync(join(dir, video.name, 'clips.json')));
     const finished = listFinished().map(item => ({...item, thumb: `/api/finished-thumb?file=${encodeURIComponent(item.file)}`}));
     return sendJson(res, 200, {videos, finished});
   }
@@ -468,7 +489,9 @@ function api(req, res, path) {
     if (!/^[a-z0-9-]+$/.test(project)) return sendJson(res, 400, {error: 'Unknown video.'});
     const cut = join(root, 'projects', project, 'out', 'cut.mp4');
     const fromCut = url.searchParams.get('from') === 'cut' && existsSync(cut);
-    const video = fromCut ? cut : ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
+    const clipDir = join(root, 'projects', project, 'clips');
+    const firstClip = existsSync(clipDir) ? readdirSync(clipDir).filter(name => /\.(mp4|mov|m4v|webm|mkv)$/i.test(name)).sort()[0] : null;
+    const video = fromCut ? cut : ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file)) || (firstClip ? join(clipDir, firstClip) : null);
     if (!video) return sendJson(res, 404, {error: 'No video yet.'});
     const stamp = `${fromCut ? 'cut-' : ''}fill-${Math.round(at * 100)}.jpg`;
     return sendStill(res, video, join(root, 'projects', project, 'thumbnails', stamp), at);
@@ -488,14 +511,78 @@ function api(req, res, path) {
   if (path === '/api/import' && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     const headerName = String(req.headers['x-filename'] || 'video.mp4');
-    return readRaw(req, 500 * 1024 * 1024).then(buffer => {
-      const tmp = join(root, 'projects', `.upload-${Date.now()}.mp4`);
-      mkdirSync(join(root, 'projects'), {recursive: true});
-      writeFileSync(tmp, buffer);
+    const tmp = join(root, 'projects', `.upload-${Date.now()}-${Math.random().toString(16).slice(2)}.mp4`);
+    mkdirSync(join(root, 'projects'), {recursive: true});
+    return saveUpload(req, tmp, 8 * 1024 * 1024 * 1024).then(() => {
       const job = beginImport(tmp, headerName, String(req.headers['x-theme'] || 'modern'));
       rmSync(tmp, {force: true});
       sendJson(res, 202, job);
-    }).catch(error => sendJson(res, 400, {error: error.message}));
+    }).catch(error => { rmSync(tmp, {force: true}); sendJson(res, 400, {error: error.message}); });
+  }
+  if (path === '/api/assemble/start' && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    return body(req, res, 4000, ({title, theme} = {}) => {
+      const started = beginAssemble([], title || 'clips', {theme: theme || 'modern'});
+      sendJson(res, 202, started);
+    });
+  }
+  if (path === '/api/assemble/folder' && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    return body(req, res, 8000, ({path: folder, title, theme} = {}) => {
+      const files = listClipFiles(folder);
+      if (!files.length) return sendJson(res, 400, {error: 'That folder has no videos.'});
+      sendJson(res, 202, beginAssemble(files, title || folder.split(/[/\\]/).pop(), {theme: theme || 'modern'}));
+    });
+  }
+  if (path === '/api/assemble/files' && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    return body(req, res, 20000, ({paths, title, theme} = {}) => {
+      if (!Array.isArray(paths) || !paths.length) return sendJson(res, 400, {error: 'Pick at least one video.'});
+      if (paths.length === 1) return sendJson(res, 202, beginImport(paths[0], paths[0].split(/[/\\]/).pop(), theme || 'modern'));
+      sendJson(res, 202, beginAssemble(paths, title || 'clips', {theme: theme || 'modern'}));
+    });
+  }
+  const assembleClip = /^\/api\/assemble\/([a-z0-9-]+)\/clip$/.exec(path);
+  if (assembleClip && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const project = assembleClip[1];
+    const headerName = String(req.headers['x-filename'] || 'clip.mp4');
+    const tmp = join(root, 'projects', project, `.upload-${Date.now()}.mp4`);
+    return saveUpload(req, tmp, 8 * 1024 * 1024 * 1024).then(() => {
+      const job = addAssembleClip(project, tmp, headerName);
+      rmSync(tmp, {force: true});
+      sendJson(res, 202, job);
+    }).catch(error => { rmSync(tmp, {force: true}); sendJson(res, 400, {error: error.message}); });
+  }
+  const assembleThumb = /^\/api\/assemble\/([a-z0-9-]+)\/thumb$/.exec(path);
+  if (assembleThumb && req.method === 'GET') {
+    const project = assembleThumb[1];
+    const clipId = new URL(req.url, 'http://localhost').searchParams.get('clip') || '';
+    const clip = readClips(project).clips.find(item => item.id === clipId);
+    if (!clip) return sendJson(res, 404, {error: 'No clip.'});
+    return sendStill(res, join(root, 'projects', project, clip.file), join(root, 'projects', project, 'thumbnails', `${clip.id}.jpg`), 0.4);
+  }
+  const assemblePath = /^\/api\/assemble\/([a-z0-9-]+)(?:\/(order|choices|scan|script|prepare))?$/.exec(path);
+  if (assemblePath) {
+    const [, project, what] = assemblePath;
+    if (!existsSync(join(root, 'projects', project, 'clips.json'))) return sendJson(res, 404, {error: 'No clip project with that name.'});
+    const snapshot = () => {
+      const assemble = assembleJob(project) || readAssemble(project) || {};
+      const clips = readClips(project);
+      return {...assemble, clips: clips.clips, length: clips.length || assemble.length || 'keep', theme: clips.theme || assemble.theme || 'modern', script: readJson(join(root, 'projects', project, 'script.json'))};
+    };
+    if (!what && req.method === 'GET') return sendJson(res, 200, snapshot());
+    if (req.method !== 'POST') return sendJson(res, 405, {error: 'Method not allowed'});
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    return body(req, res, 200000, data => {
+      if (what === 'order') setClipOrder(project, data.order || []);
+      else if (what === 'choices') setAssembleChoices(project, data);
+      else if (what === 'scan') startScan(project, data);
+      else if (what === 'script') saveScript(project, data.lines || []);
+      else if (what === 'prepare') startPrepare(project, data);
+      else return sendJson(res, 404, {error: 'Unknown assemble step.'});
+      sendJson(res, 200, snapshot());
+    });
   }
   if (path === '/api/import/path' && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
@@ -593,6 +680,10 @@ function api(req, res, path) {
   if (renderPath && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     const project = renderPath[1];
+    const assembled = existsSync(join(root, 'projects', project, 'assemble.json'));
+    if (assembled && !existsSync(join(root, 'projects', project, 'out', 'cut.mp4'))) {
+      return sendJson(res, 409, {error: 'Review the storyboard and approve it before the first full make.'});
+    }
     try { approve(project, 'import page'); }
     catch (error) { return sendJson(res, 400, {error: error.message}); }
     const child = spawn(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', '1'], {cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});

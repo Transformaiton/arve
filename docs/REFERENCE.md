@@ -162,6 +162,8 @@ Without a `words.json` the clip is transcribed locally with faster-whisper (`sma
 nothing leaves the machine). `npm run transcribe <video> <words.json>` does only that. The format is
 `{"words": [{"text", "start", "end"}]}`, seconds.
 
+**Several clips become one video.** `npm run assemble -- import <folder>` copies the clips into `projects/<name>/clips/`. Set the order, then `npm run assemble <name> -- --scan --length "12 minutes" --theme modern` merges them into `source.mp4`, transcribes that one file, and writes `script.json`. Length can be `keep`, `30m`, `5m`, or a typed length such as `12 minutes` or `1:30`. After the user reviews the script, `npm run assemble <name> -- --prepare` cuts the merged source and writes `plan.json` plus a footage storyboard. The first `npm run make` still waits for approval.
+
 **A raw recording gets cleaned up first.** `npm run cut` turns the take as shot into a tight clip and
 writes everything into `projects/<name>/edit/`:
 

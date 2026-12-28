@@ -64,6 +64,13 @@ async function loadBoard() {
 async function chooseStyle(theme) {
   status.textContent = `Making the video in the ${theme} style…`;
   await fetch(`/api/projects/${project}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme})});
+  const assembled = await fetch(`/api/assemble/${project}`, {cache: 'no-store'}).then(r => r.ok).catch(() => false);
+  const cut = await fetch(`/projects/${project}/out/cut.mp4`, {method: 'HEAD', cache: 'no-store'});
+  if (assembled && !cut.ok) {
+    status.textContent = 'Approve the storyboard before the first full make.';
+    location.href = `/pipeline/storyboard/?project=${encodeURIComponent(project)}`;
+    return;
+  }
   const response = await fetch(`/api/projects/${project}/render`, {method: 'POST'});
   const body = await response.json().catch(() => ({}));
   if (!response.ok) { status.textContent = body.error || 'Could not start.'; return; }
