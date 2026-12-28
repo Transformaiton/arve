@@ -19,9 +19,12 @@ async function api(path, options) {
 }
 
 function paintLengths() {
+  const length = state.length || 'keep';
   for (const button of document.querySelectorAll('#lengths button')) {
-    button.classList.toggle('on', button.dataset.length === (state.length || 'keep'));
+    button.classList.toggle('on', button.dataset.length === length);
   }
+  const typed = document.getElementById('length-typed');
+  if (typed && document.activeElement !== typed) typed.value = ['keep', '30m', '5m'].includes(length) ? '' : length;
 }
 
 function paintClips() {
@@ -116,9 +119,18 @@ document.getElementById('lengths').addEventListener('click', async event => {
 document.getElementById('theme').addEventListener('change', async event => {
   state = await api(`/api/assemble/${project}/choices`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: event.target.value, length: state.length})});
 });
+document.getElementById('length-typed').addEventListener('change', async event => {
+  const typed = event.target.value.trim();
+  if (!typed) return;
+  try {
+    state = await api(`/api/assemble/${project}/choices`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({length: typed, theme: document.getElementById('theme').value})});
+    paint();
+  } catch (error) { status.textContent = error.message; }
+});
 document.getElementById('scan').addEventListener('click', async () => {
   status.textContent = 'Joining the clips and writing the script…';
-  state = await api(`/api/assemble/${project}/scan`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({length: state.length, theme: document.getElementById('theme').value})});
+  const typed = document.getElementById('length-typed').value.trim();
+  state = await api(`/api/assemble/${project}/scan`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({length: typed || state.length, theme: document.getElementById('theme').value})});
   paint();
 });
 document.getElementById('prepare').addEventListener('click', async () => {

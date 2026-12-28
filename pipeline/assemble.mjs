@@ -13,7 +13,8 @@ import {spawnSync} from 'node:child_process';
 import {copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {basename, extname, join, resolve} from 'node:path';
 import {root} from './tools.mjs';
-import {projectSlug, uniqueProject, setTheme} from './import-video.mjs';
+import {projectSlug, uniqueProject} from './import-video.mjs';
+import {writeVisualPlan} from './assemble-plan.mjs';
 
 export const VIDEO = /\.(mp4|mov|m4v|webm|mkv)$/i;
 export const LENGTHS = {keep: null, '30m': 1800, '5m': 300};
@@ -71,12 +72,27 @@ export function probeMedia(file) {
   };
 }
 
+export function parseLength(choice) {
+  const raw = String(choice ?? '').trim().toLowerCase();
+  if (!raw || raw === 'keep' || raw === 'original' || raw === 'full' || /keep (the )?(full |original )?length/.test(raw)) return {choice: 'keep', seconds: null};
+  if (LENGTHS[raw] != null) return {choice: raw, seconds: LENGTHS[raw]};
+  const clock = /^(\d+):([0-5]?\d)(?::([0-5]?\d))?$/.exec(raw);
+  if (clock) {
+    const seconds = clock[3] != null ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3]) : Number(clock[1]) * 60 + Number(clock[2]);
+    return {choice: raw, seconds};
+  }
+  const match = /^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds)?$/.exec(raw);
+  if (!match) throw Error('Type a length such as keep, 30 minutes, 5 minutes, 12m, 90s, or 1:30.');
+  const amount = Number(match[1]), unit = match[2] || 's';
+  const seconds = /h/.test(unit) ? amount * 3600 : /m/.test(unit) ? amount * 60 : amount;
+  if (!(seconds > 0)) throw Error('The finished length needs to be longer than zero.');
+  return {choice: raw, seconds};
+}
+
 export function lengthTarget(choice, sourceSeconds = 0) {
-  if (choice == null || choice === '' || choice === 'keep') return null;
-  if (LENGTHS[choice] != null) return LENGTHS[choice];
-  const seconds = Number(choice);
-  if (!(seconds > 0)) throw Error('Pick keep, 30 minutes, 5 minutes, or a length in seconds.');
-  return sourceSeconds > 0 ? Math.min(seconds, sourceSeconds) : seconds;
+  const parsed = parseLength(choice);
+  if (parsed.seconds == null) return null;
+  return sourceSeconds > 0 ? Math.min(parsed.seconds, sourceSeconds) : parsed.seconds;
 }
 
 export function clipId(name, used) {
@@ -173,8 +189,9 @@ export function setClipOrder(project, order, rootDir = root) {
 export function setAssembleChoices(project, {length, theme} = {}, rootDir = root) {
   const data = readClips(project, rootDir);
   if (length != null) {
-    lengthTarget(length, data.clips.reduce((sum, clip) => sum + (clip.duration || 0), 0));
-    data.length = length;
+    const parsed = parseLength(length);
+    lengthTarget(parsed.choice, data.clips.reduce((sum, clip) => sum + (clip.duration || 0), 0));
+    data.length = parsed.choice;
   }
   if (theme) data.theme = theme;
   writeJson(join(projectDir(project, rootDir), 'clips.json'), data);
@@ -305,14 +322,10 @@ export function buildScript({words, plan, clips, ranges = [], target = null, len
   const kept = lines.filter(line => line.keep);
   let keptSeconds = kept.reduce((sum, line) => sum + Math.max(0, line.end - line.start), 0);
   if (target && keptSeconds > target + 0.4) {
-    const ranked = kept.map((line, index) => ({
-      line,
-      index,
-      score: (index === 0 || index === kept.length - 1 ? 1000 : 0) + line.text.split(/\s+/).length,
-    })).sort((a, b) => a.score - b.score);
+    const ranked = kept.map((line, index) => ({line, index, score: lineScore(line, kept, index)})).sort((a, b) => a.score - b.score || b.index - a.index);
     for (const item of ranked) {
       if (keptSeconds <= target) break;
-      if (item.index === 0 || item.index === kept.length - 1) continue;
+      if (kept.filter(line => line.keep).length <= 1) break;
       item.line.keep = false;
       item.line.reason = 'length';
       keptSeconds -= Math.max(0, item.line.end - item.line.start);
@@ -333,6 +346,30 @@ export function buildScript({words, plan, clips, ranges = [], target = null, len
       ...ranges.map(range => ({reason: range.reason, from: range.start, to: range.end, text: range.reason})),
     ],
   };
+}
+
+const STOP = new Set('a an the of to in on at by for from with as and or but so if than then that this these those it its i you we they he she my your our their is are was were be been am do does did have has had will would can could not no just really very um uh yeah okay ok so anyway like'.split(' '));
+const POINT = /\b(step|first|second|third|because|means|never|always|save|saves|need|must|how|why|comment|follow)\b/i;
+
+function contentWords(text) {
+  return String(text || '').toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(word => word && !STOP.has(word));
+}
+
+/** How much a line carries the point: unique content, numbers, steps, and how different it is from the other lines. */
+export function lineScore(line, lines, index) {
+  const words = contentWords(line.text);
+  const others = lines.filter((_, i) => i !== index).flatMap(item => contentWords(item.text));
+  const unique = words.filter(word => !others.includes(word)).length;
+  const overlap = words.length ? words.filter(word => others.includes(word)).length / words.length : 1;
+  let score = words.length * 1.4 + unique * 3 - overlap * 4;
+  if (/\d/.test(line.text)) score += 10;
+  if (POINT.test(line.text)) score += 6;
+  if (/\?$/.test(line.text.trim())) score += 3;
+  if (words.length < 3) score -= 6;
+  if (/^(so|yeah|anyway|okay|ok|um|uh)\b/i.test(line.text.trim())) score -= 8;
+  if (index === 0) score += 2;
+  if (index === lines.length - 1) score += 2;
+  return score;
 }
 
 export function dropListFromScript(script) {
@@ -432,37 +469,8 @@ function runNode(script, args) {
   return result.stdout;
 }
 
-function writeStarterStoryboard(project, theme) {
-  const dir = projectDir(project);
-  const file = join(dir, 'storyboard.json');
-  const story = readJson(file, {});
-  const script = readJson(join(dir, 'script.json'), {lines: []});
-  const words = readJson(join(dir, 'words.json'), {words: []});
-  const duration = story.footage?.duration || readJson(join(dir, 'faces.json'), {}).duration || 0;
-  const kept = (script.lines || []).filter(line => line.keep);
-  const sections = [];
-  let cursor = 0;
-  kept.forEach((line, index) => {
-    const start = cursor;
-    const length = Math.max(0.4, line.end - line.start);
-    cursor = Math.min(duration || cursor + length, start + length);
-    sections.push({
-      id: `s${index + 1}`,
-      title: (line.text || `Scene ${index + 1}`).slice(0, 48),
-      start: Number(start.toFixed(2)),
-      end: Number((index === kept.length - 1 && duration ? duration : cursor).toFixed(2)),
-      job: index === 0 ? 'hook' : index === kept.length - 1 ? 'payoff' : 'beat',
-    });
-  });
-  if (!sections.length && duration) sections.push({id: 's1', title: story.title || project, start: 0, end: duration, job: 'hook'});
-  story.title = readAssemble(project)?.title || story.title || project;
-  story.theme = theme || story.theme || 'modern';
-  story.footage = {...story.footage, file: 'footage.mp4', duration};
-  delete story.plan;
-  if (sections.length) story.sections = sections;
-  writeJson(file, story);
-  setTheme(project, story.theme);
-  return readJson(file);
+function writeStarterStoryboard(project, theme, rootDir = root) {
+  return writeVisualPlan(project, theme, rootDir);
 }
 
 function ensureFaces(project) {
@@ -523,7 +531,7 @@ export function prepareProject(project, {theme} = {}, rootDir = root) {
     }
   }
   ensureFaces(project);
-  writeStarterStoryboard(project, chosen);
+  writeStarterStoryboard(project, chosen, rootDir);
   return saveState(project, {state: 'storyboard', log: null, theme: chosen}, rootDir);
 }
 

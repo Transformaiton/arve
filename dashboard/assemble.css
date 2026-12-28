@@ -12,7 +12,7 @@
 .choice-row button{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--navy);color:inherit}
 .choice-row button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .theme-label{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;max-width:280px}
-.theme-label select{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--navy);color:inherit}
+.theme-label select,.theme-label input{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--navy);color:inherit}
 .script-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--navy)}
 .script-list li.drop{opacity:.55}
 .script-list small{display:block;color:var(--muted);margin-top:4px}

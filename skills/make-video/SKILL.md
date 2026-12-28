@@ -121,7 +121,7 @@ npm run make <name>       # check + voice + combine -> out/cut.mp4 (full 1080x19
 
 ## 5. Footage edit, start to finish
 
-A folder or several clips is one project, not one project per file. Merge them into `source.mp4` first (`pipeline/assemble.mjs`), scan that one video, show `script.json` for review, then cut and write the storyboard. Wait for storyboard approval before the first `npm run make`. After the video exists, scene notes and the scene editor work as they do for a single talking-head clip.
+A folder or several clips is one project, not one project per file. Merge them into `source.mp4` first (`pipeline/assemble.mjs`), scan that one video, show `script.json` for review, then cut and write a visual plan and footage storyboard in the chosen style. Wait for storyboard approval before the first `npm run make`. After the video exists, scene notes and the scene editor work as they do for a single talking-head clip.
 
 
 

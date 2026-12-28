@@ -5,8 +5,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {
-  beginAssemble, buildScript, cameraWordDrops, duplicateWordDrops, lengthTarget, listClipFiles,
-  mergeClips, probeMedia, readClips, saveScript, scanProject, setClipOrder,
+  beginAssemble, buildScript, cameraWordDrops, duplicateWordDrops, lengthTarget, lineScore, listClipFiles,
+  mergeClips, parseLength, probeMedia, readClips, saveScript, scanProject, setClipOrder,
 } from './assemble.mjs';
 
 function makeClip(file, color, seconds = 1) {
@@ -29,6 +29,9 @@ test('length choices map to seconds, and keep means no target', () => {
   assert.equal(lengthTarget('30m', 4000), 1800);
   assert.equal(lengthTarget('5m', 4000), 300);
   assert.equal(lengthTarget('90', 4000), 90);
+  assert.equal(parseLength('12 minutes').seconds, 720);
+  assert.equal(parseLength('1:30').seconds, 90);
+  assert.equal(parseLength('keep the original length').seconds, null);
 });
 
 test('repeated sentences drop the earlier take, and camera ranges drop overlapping words', () => {
@@ -41,15 +44,21 @@ test('repeated sentences drop the earlier take, and camera ranges drop overlappi
   assert.deepEqual([...cameraWordDrops(words, [{start: 4, end: 4.5, reason: 'blur'}])], [8, 9]);
 });
 
-test('a shorter target drops middle lines and keeps the opening and the close', () => {
-  const words = [];
-  for (let i = 0; i < 8; i++) words.push({text: `Line${i}.`, start: i * 10, end: i * 10 + 8});
-  const script = buildScript({words, plan: {duration: {before: 80, after: 80}, allWords: words.map((word, n) => ({...word, n, dropped: null}))}, clips: [], target: 30, length: '5m'});
-  const kept = script.lines.filter(line => line.keep);
-  assert.equal(kept[0].text, 'Line0.');
-  assert.equal(kept.at(-1).text, 'Line7.');
-  assert.ok(script.lines.some(line => line.reason === 'length'));
-  assert.ok(kept.reduce((sum, line) => sum + (line.end - line.start), 0) <= 32);
+test('a shorter target keeps the lines that carry the point', () => {
+  const said = [
+    'Anyway yeah okay.',
+    'The first step saves sixty minutes.',
+    'Um so yeah.',
+    'The second step drops repeated takes.',
+    'Anyway yeah okay.',
+  ];
+  const words = said.map((text, i) => ({text, start: i * 10, end: i * 10 + 8}));
+  const script = buildScript({words, plan: {duration: {before: 50, after: 50}, allWords: words.map((word, n) => ({...word, n, dropped: null}))}, clips: [], target: 18, length: '18s'});
+  const kept = script.lines.filter(line => line.keep).map(line => line.text);
+  assert.ok(kept.some(text => /sixty minutes/.test(text)));
+  assert.ok(kept.some(text => /repeated takes/.test(text)));
+  assert.ok(script.lines.some(line => line.reason === 'length' && /Anyway|Um so/.test(line.text)));
+  assert.ok(lineScore({text: 'The first step saves sixty minutes.'}, said.map(text => ({text})), 1) > lineScore({text: 'Anyway yeah okay.'}, said.map(text => ({text})), 0));
 });
 
 test('clips merge into one source, and the order can be changed first', () => {
