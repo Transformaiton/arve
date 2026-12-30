@@ -128,7 +128,7 @@ async function review(name) {
   // ----- timeline -----
   const rows = [];       // {id, label, height, el}
   const row = (id, label, height, cls = '') => { const el = h('div', {class: `row ${cls}`, 'data-lane': id, style: `height:${height}px`}); rows.push({id, label, height, el}); return el; };
-  const ruler = row('ruler', '', 22, 'ruler'), secRow = row('sections', 'Sections', 132), markRow = row('marks', 'Marks', 17);
+  const ruler = row('ruler', '', 22, 'ruler'), secRow = row('sections', 'Sections', 168), markRow = row('marks', 'Marks', 17);
   const tip = i => `${i.label} · ${i.point ? secs(i.at) : `${secs(i.start)}–${secs(i.end)}`} s${i.detail ? ' · ' + i.detail : ''}`;
   for (const lane of lanes) {
     // Things that overlap in time (two graphics at once) go on rows of their own.
@@ -360,10 +360,10 @@ async function review(name) {
       }}, 'Undo'))));
   }
   async function thumbnails() {
-    if (!state.versions.length || state.versions.every(v => v.preview)) return;
-    const closed = [0.8, 3.0, 5.0, 5.4];
-    const times = sections.map(s => closed.find(time => time >= s.start && time < s.end) ?? Math.round((s.start + Math.min(0.4, (s.end - s.start) / 2)) * 100) / 100);
-    try { const {thumbs} = await send('POST', api + 'thumbnails', {file: state.version, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i < 0 || !t.url) return; let img = secEls[i].querySelector('.sec-thumb'); if (!img) { img = h('img', {class: 'sec-thumb', alt: ''}); secEls[i].prepend(img); } img.src = t.url; }); } catch (error) { console.warn('Thumbnails:', error.message); }
+    if (!state.versions.length) return;
+    const file = state.versions.some(v => v.file === 'cut.mp4') ? 'cut.mp4' : (state.versions.find(v => v.preview)?.file || state.version);
+    const times = sections.map(s => Math.round((s.start + Math.min(0.4, (s.end - s.start) / 2)) * 100) / 100);
+    try { const {thumbs} = await send('POST', api + 'thumbnails', {file, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i < 0 || !t.url) return; let img = secEls[i].querySelector('.sec-thumb'); if (!img) { img = h('img', {class: 'sec-thumb', alt: ''}); secEls[i].prepend(img); } img.src = t.url; }); } catch (error) { console.warn('Thumbnails:', error.message); }
   }
 
   // ----- keys -----

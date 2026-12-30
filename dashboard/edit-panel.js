@@ -59,7 +59,7 @@ export async function mountEditPanel(root, {theme, project, onTheme, stylesOnly 
       const img = document.createElement('img');
       img.alt = `${look.title || name} preview`;
       img.loading = 'lazy';
-      img.src = `/api/arve/style-thumb?theme=${encodeURIComponent(name)}${project ? `&project=${encodeURIComponent(project)}` : ''}`;
+      img.src = `/api/arve/style-thumb?theme=${encodeURIComponent(name)}${project ? `&project=${encodeURIComponent(project)}` : ''}&v=look3`;
       img.addEventListener('error', () => { img.hidden = true; preview.hidden = false; });
       img.addEventListener('load', () => { preview.hidden = true; });
       const label = document.createElement('span');

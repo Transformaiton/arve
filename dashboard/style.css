@@ -77,7 +77,7 @@ details.usage code{display:block;margin-top:8px;padding:10px 12px;background:var
 .edit-bar select{flex:1;padding:6px 8px;border-radius:8px}
 .videos-main{padding-bottom:28px}
 .videos-main .mine video{width:100%;max-width:280px;border-radius:12px;background:#111}
-.library-grid ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:16px}
+.library-grid ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,156px));gap:16px;justify-content:start}
 .library-grid a.vid,.library-grid button.vid{display:flex;flex-direction:column;gap:6px;padding:8px;min-height:0;width:100%;max-width:100%;text-align:left;overflow:hidden}
 .library-grid img.thumb{width:100%;aspect-ratio:9/16;height:auto;object-fit:cover;object-position:center;border-radius:10px;background:#0c0820;display:block}
 .library-grid a.vid,.library-grid button.vid,.library-grid .play-card{background:var(--panel);border:1px solid var(--line);border-radius:14px}

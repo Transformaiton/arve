@@ -11,10 +11,13 @@ import {join, resolve} from 'node:path';
 import {themePath} from '../library/_shared/themes.js';
 import {root} from './check.mjs';
 import {effectsPython} from './tools.mjs';
+import {fillLetterbox} from './fill-footage.mjs';
+
 import {DEFAULT_THEME} from './timeline.js';
 import {transcribe} from './cut.mjs';
 
-try {
+const invoked = process.argv[1] && process.argv[1].endsWith('footage.mjs');
+if (invoked) try {
   const args = process.argv.slice(2), themeFlag = args.indexOf('--theme');
   const theme = themeFlag >= 0 ? args.splice(themeFlag, 2)[1] : DEFAULT_THEME;
   const uncutFlag = args.indexOf('--uncut'), uncut = uncutFlag >= 0; if (uncut) args.splice(uncutFlag, 1);
@@ -68,46 +71,3 @@ try {
   progress('Ready', 100);
   console.log(`Ready. Preview: /pipeline/draft/?project=${project}   Make the video: npm run make ${project}`);
 } catch (error) { console.error(error.message); process.exitCode = 1; }
-
-/** A clip that is already 9:16 can still be a wide picture between blank bars. Crop those bars and fill the frame. */
-function fillLetterbox(file, run) {
-  const frame = file + '.bar.jpg';
-  const grabbed = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', '1', '-i', file, '-frames:v', '1', frame], {windowsHide: true});
-  if (grabbed.status !== 0) return;
-  const probe = spawnSync('python3', ['-c', `from PIL import Image
-im = Image.open(${JSON.stringify(frame)}).convert('RGB')
-w, h = im.size
-def blank(y):
-    px = [im.getpixel((x, y)) for x in range(0, w, 8)]
-    return sum(1 for r, g, b in px if (r + g + b) / 3 > 210) > len(px) * 0.72
-rows = [y for y in range(h) if not blank(y)]
-if rows and rows[-1] - rows[0] < h * 0.72:
-    top, bot = rows[0], rows[-1]
-    def avg(y):
-        px = [im.getpixel((x, y)) for x in range(0, w, 8)]
-        n = len(px)
-        return tuple(sum(c[i] for c in px) // n for i in range(3))
-    wall = next((im.getpixel((w // 2, y)) for y in range(top + 20, min(h, top + 180)) if sum(im.getpixel((w // 2, y))) > 80), im.getpixel((w // 2, min(h - 1, top + 80))))
-    print(top, bot + 1, '%02x%02x%02x' % wall)
-`], {encoding: 'utf8', windowsHide: true});
-  rmSync(frame, {force: true});
-  const band = String(probe.stdout || '').trim().split(/\s+/);
-  if (band.length !== 3) return;
-  const top = Number(band[0]), height = Number(band[1]) - top;
-  if (!(height > 0)) return;
-  const tmp = file + '.fill.mp4';
-  // Fill the 9:16 frame, then sit the picture low enough that the forehead stays below the app's top bar.
-  const filled = file + '.full.mp4';
-  run('ffmpeg', ['-v', 'error', '-y', '-i', file, '-vf', `crop=iw:${height}:0:${top},scale=-2:2400,crop=1080:1920:(iw-1080)/2:0,crop=1080:1860:0:60,scale=1080:1720`, '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', filled], 'Filling the frame');
-  const still = file + '.wall.jpg';
-  spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', '1', '-i', filled, '-frames:v', '1', still], {windowsHide: true});
-  const wall = spawnSync('python3', ['-c', `from PIL import Image
-im = Image.open(${JSON.stringify(still)}).convert('RGB')
-print('%02x%02x%02x' % im.getpixel((im.size[0] // 2, 8)))
-`], {encoding: 'utf8', windowsHide: true});
-  rmSync(still, {force: true});
-  const color = String(wall.stdout || '').trim() || band[2];
-  run('ffmpeg', ['-v', 'error', '-y', '-i', filled, '-vf', `pad=1080:1920:0:200:0x${color}`, '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', tmp], 'Filling the frame');
-  rmSync(filled, {force: true});
-  renameSync(tmp, file);
-}

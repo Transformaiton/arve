@@ -41,7 +41,8 @@ import {readStoryboard, readProjectJson} from '../pipeline/check.mjs';
 import {sectionsOf} from '../pipeline/sections.js';
 import {approvalStatus, approve} from '../pipeline/approve.mjs'; // sign-off before a render
 import {readSettingsSafe} from '../pipeline/settings.mjs';
-import {browserBinary, themeFile} from '../pipeline/tools.mjs';
+import {browserBinary, themeFile, effectsPython} from '../pipeline/tools.mjs';
+import {fillProjectFootage} from '../pipeline/fill-footage.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
 import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product shell injected into every page
 import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
@@ -78,37 +79,24 @@ function versions(project) {
 }
 /** Small stills of a video at the given moments, made once with FFmpeg and kept in projects/<name>/thumbnails/ until the video changes. */
 async function thumbnails(project, file, times) {
-  if (!VIDEO.test(file || '')) throw Error('"file" must be cut.mp4 or cut-v<n>.mp4.');
+  const preview = file === 'footage.mp4' || file === 'source.mp4';
+  if (!preview && !VIDEO.test(file || '')) throw Error('"file" must be cut.mp4 or cut-v<n>.mp4.');
   if (!Array.isArray(times) || times.length > 240 || times.some(t => typeof t !== 'number' || !(t >= 0 && t < 36000))) throw Error('"times" must be a list of up to 240 moments in seconds.');
-  const video = join(root, 'projects', project, 'out', file);
-  if (!existsSync(video)) throw Error(`No projects/${project}/out/${file} yet.`);
+  if (preview) fillProjectFootage(project);
+  const video = preview ? join(root, 'projects', project, file) : join(root, 'projects', project, 'out', file);
+  if (!existsSync(video)) throw Error(`No projects/${project}/${preview ? file : 'out/' + file} yet.`);
   const made = statSync(video).mtimeMs, dir = join(root, 'projects', project, 'thumbnails'), base = file.replace(/\.mp4$/, '');
   mkdirSync(dir, {recursive: true});
-  const jobs = [...new Set(times.map(t => Math.round(t * 100)))].map(n => ({t: n / 100, name: `${base}-${String(n).padStart(6, '0')}.jpg`}));
+  const jobs = [...new Set(times.map(t => Math.round(t * 100)))].map(n => ({t: n / 100, name: `fill3-${base}-${String(n).padStart(6, '0')}.jpg`}));
   const one = job => new Promise(done => {
     const target = join(dir, job.name), result = error => done({t: job.t, url: error ? null : `/projects/${project}/thumbnails/${job.name}?v=${Math.round(made)}`});
     try { if (statSync(target).mtimeMs >= made) return result(); } catch {}
     const tmp = join(dir, `.${job.name}.${process.pid}.jpg`);          // dotfiles are never served, so a half-written still is never shown
     execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(job.t), '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', '-q:v', '4', tmp], {timeout: 20000, windowsHide: true}, error => {
       if (error) return result(error);
-      const fill = `from PIL import Image
-im = Image.open(${JSON.stringify(tmp)}).convert('RGB')
-w, h = im.size
-def blank(y):
-    px = [im.getpixel((x, y)) for x in range(0, w, 4)]
-    return sum(1 for r, g, b in px if (r + g + b) / 3 > 210) > len(px) * 0.72
-rows = [y for y in range(h) if not blank(y)]
-if rows and rows[-1] - rows[0] < h * 0.72:
-    im = im.crop((0, rows[0], w, rows[-1] + 1))
-w, h = im.size
-target_h = int(w * 16 / 9)
-if h < target_h:
-    target_w = max(1, int(h * 9 / 16)); left = max(0, (w - target_w) // 2); im = im.crop((left, 0, left + target_w, h))
-else:
-    top = max(0, (h - target_h) // 2); im = im.crop((0, top, w, top + target_h))
-im.resize((216, 384)).save(${JSON.stringify(tmp)}, quality=86)
-`;
-      execFile('python3', ['-c', fill], {timeout: 15000, windowsHide: true}, () => {
+      let py = 'python3';
+      try { py = effectsPython(); } catch { /* system python if the effects env is missing */ }
+      execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'cropjpg', tmp, tmp], {timeout: 15000, windowsHide: true}, () => {
         try { renameSync(tmp, target); result(); } catch (failed) { result(failed); }
       });
     });
@@ -383,28 +371,9 @@ function sendStill(res, video, target, at) {
   const grab = seconds => execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(seconds), '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', '-q:v', '4', tmp], {timeout: 20000, windowsHide: true}, error => {
     if (error && seconds > 0.2) return grab(0.2);
     if (error) { sendJson(res, 500, {error: 'Could not make a thumbnail.'}); return; }
-    const fill = `from PIL import Image
-im = Image.open(${JSON.stringify(tmp)}).convert('RGB')
-w, h = im.size
-def blank(y):
-    px = [im.getpixel((x, y)) for x in range(0, w, 4)]
-    light = sum(1 for r, g, b in px if (r + g + b) / 3 > 210)
-    return light > len(px) * 0.72
-rows = [y for y in range(h) if not blank(y)]
-if rows and rows[-1] - rows[0] < h * 0.72:
-    im = im.crop((0, rows[0], w, rows[-1] + 1))
-w, h = im.size
-target_h = int(w * 16 / 9)
-if h < target_h:
-    target_w = int(h * 9 / 16)
-    left = max(0, (w - target_w) // 2)
-    im = im.crop((left, 0, left + target_w, h))
-else:
-    top = max(0, (h - target_h) // 2)
-    im = im.crop((0, top, w, top + target_h))
-im.resize((360, 640)).save(${JSON.stringify(tmp)}, quality=86)
-`;
-    execFile('python3', ['-c', fill], {timeout: 15000, windowsHide: true}, () => {
+    let py = 'python3';
+    try { py = effectsPython(); } catch { /* system python if the effects env is missing */ }
+    execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'cropjpg', tmp, tmp], {timeout: 15000, windowsHide: true}, () => {
       try { renameSync(tmp, target); send(); } catch { sendJson(res, 500, {error: 'Could not save the thumbnail.'}); }
     });
   });
@@ -452,6 +421,84 @@ function sendPieceThumb(req, res, theme, piece) {
   };
   if (pieceRunning < 3) start();
   else pieceWait.push(start);
+}
+
+const STYLE_GRADE = {
+  modern: 'eq=contrast=1.28:saturation=0.78:gamma=0.92,colorbalance=rs=-0.05:bs=0.08',
+  minimal: 'eq=contrast=0.72:saturation=0.22:brightness=0.1:gamma=1.12',
+  gta6: 'eq=contrast=1.38:saturation=1.9:gamma=1.1,hue=h=16,colorbalance=rs=0.22:gs=-0.04:bs=-0.1',
+  editorial: 'eq=contrast=1.06:saturation=0.38:gamma=1.14,colorbalance=rs=0.1:gs=0.05:bs=-0.08',
+  glass: 'eq=contrast=1.08:saturation=1.18:brightness=0.1,colorbalance=rs=-0.08:bs=0.18',
+  fashion: 'eq=contrast=1.34:saturation=0.62:gamma=0.9',
+  futuristic: 'eq=contrast=1.32:saturation=1.45,hue=h=-24,colorbalance=bs=0.24:rs=-0.12',
+  comic: 'eq=contrast=1.55:saturation=1.75',
+  lifestyle: 'eq=contrast=0.94:saturation=1.08:brightness=0.08,colorbalance=gs=0.1:rs=0.05',
+  historical: 'hue=s=0,eq=contrast=1.18:gamma=1.12',
+  grunge: 'eq=contrast=1.45:saturation=0.38:brightness=-0.08',
+  horror: 'eq=contrast=1.5:saturation=0.12:brightness=-0.18:gamma=0.82,vignette=PI/3.2,colorbalance=bs=0.1:rs=-0.06',
+  'lines-of-light': 'eq=contrast=1.28:saturation=1.25,hue=h=28,colorbalance=bs=0.12:rs=0.1',
+  psychedelic: 'eq=contrast=1.28:saturation=1.95,hue=h=48',
+  chalkboard: 'eq=contrast=1.08:saturation=0.42,colorbalance=gs=0.16:rs=-0.1:bs=-0.06',
+};
+
+function hexColor(value, fallback) {
+  return '0x' + String(value || fallback).replace('#', '');
+}
+
+function drawLabel(font, text, x, y, size, color) {
+  const face = font ? `fontfile=${font}:` : '';
+  return `drawtext=${face}text='${text}':x=${x}:y=${y}:fontsize=${size}:fontcolor=${color}`;
+}
+
+function styleLookFilters(theme, look, title, font) {
+  const ink = hexColor(look.ink, '#f5f5f2');
+  const accent = hexColor(look.accent, '#ff5a1f');
+  const surface = hexColor(look.surface, '#111111');
+  const label = String(title).replace(/[:\\']/g, '').slice(0, 16);
+  const light = ['editorial', 'lifestyle', 'comic', 'gta6', 'grunge', 'historical', 'glass'].includes(theme);
+  const grade = STYLE_GRADE[theme] || 'eq=contrast=1.08:saturation=1.05';
+  if (theme === 'editorial') {
+    return [
+      grade,
+      `drawbox=y=0:h=92:color=${surface}@0.94:t=fill`,
+      `drawbox=y=90:h=4:color=${accent}:t=fill`,
+      drawLabel(font, label, 18, 28, 36, ink),
+      `drawbox=y=548:h=92:color=${surface}@0.94:t=fill`,
+      drawLabel(font, 'MAGAZINE', 18, 572, 22, accent),
+    ];
+  }
+  if (theme === 'minimal') {
+    return [
+      grade,
+      `drawbox=x=28:y=36:w=72:h=3:color=${accent}:t=fill`,
+      drawLabel(font, label, 28, 52, 28, 'white'),
+      `drawbox=x=28:y=560:w=304:h=2:color=white@0.55:t=fill`,
+    ];
+  }
+  if (theme === 'horror') {
+    return [
+      grade,
+      'drawbox=y=0:h=78:color=black@0.55:t=fill',
+      drawLabel(font, label.toUpperCase(), 18, 24, 40, accent),
+      `drawbox=x=24:y=548:w=312:h=8:color=${accent}:t=fill`,
+    ];
+  }
+  if (theme === 'gta6') {
+    return [
+      grade,
+      `drawbox=y=0:h=80:color=${surface}@0.88:t=fill`,
+      drawLabel(font, label, 16, 22, 38, ink),
+      `drawbox=x=18:y=538:w=324:h=62:color=${accent}:t=fill`,
+      drawLabel(font, 'SUNSET', 36, 552, 30, 'white'),
+    ];
+  }
+  return [
+    grade,
+    `drawbox=y=0:h=78:color=${light ? surface : 'black'}@0.72:t=fill`,
+    drawLabel(font, label, 18, 22, 34, light ? ink : 'white'),
+    `drawbox=x=24:y=540:w=312:h=56:color=${accent}:t=fill`,
+    drawLabel(font, label, 40, 552, 28, light ? ink : 'white'),
+  ];
 }
 
 function styleFont(themeDir, family) {
@@ -510,40 +557,36 @@ function sendStyleThumb(req, res, theme, project) {
   if (!/^[a-z0-9-]+$/.test(theme)) return sendJson(res, 400, {error: 'Unknown style.'});
   const themeDir = join(root, 'library', 'themes', theme);
   if (!existsSync(join(themeDir, 'theme.json'))) return sendJson(res, 404, {error: 'No such style.'});
+  if (project && /^[a-z0-9-]+$/.test(project)) { try { fillProjectFootage(project); } catch { /* crop the still if the clip is still letterboxed */ } }
   const video = project && /^[a-z0-9-]+$/.test(project)
     ? ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file))
     : join(root, 'examples', 'talking-head', 'footage.mp4');
   if (!video || !existsSync(video)) return sendJson(res, 404, {error: 'No picture for that style yet.'});
-  const stamp = `${theme}-${project || 'sample'}-${Math.round(statSync(video).mtimeMs)}.jpg`;
+  const stamp = `look3-${theme}-${project || 'sample'}-${Math.round(statSync(video).mtimeMs)}.jpg`;
   const target = join(root, '.cache', 'style-thumbs', stamp);
   const send = () => {
-    res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400'});
+    res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'no-store'});
     createReadStream(target).pipe(res);
   };
   if (existsSync(target) && statSync(target).size > 1000) return send();
   mkdirSync(dirname(target), {recursive: true});
   const frame = `${target}.frame.jpg`;
-  execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1.2', '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', frame], {timeout: 15000, windowsHide: true}, error => {
+  const filled = `${target}.fill.jpg`;
+  execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1.2', '-i', video, '-frames:v', '1', frame], {timeout: 15000, windowsHide: true}, error => {
     if (error || !existsSync(frame)) return sendJson(res, 500, {error: 'Could not grab a frame for that style.'});
-    let look = {}, title = theme;
-    try { const meta = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')); look = meta.look || {}; title = meta.title || theme; } catch { /* defaults */ }
-    const bg = String(look.surface || '#1c1c1e').replace('#', '0x');
-    const ink = String(look.ink || '#f5f5f2').replace('#', '0x');
-    const accent = String(look.accent || '#ff5a1f').replace('#', '0x');
-    const font = styleFont(themeDir, look.head);
-    const label = String(title).replace(/[:\\']/g, '').slice(0, 16);
-    const vf = [
-      `drawbox=y=0:h=58:color=${bg}:t=fill`,
-      `drawbox=y=582:h=58:color=${bg}:t=fill`,
-      `drawbox=y=58:h=6:color=${accent}:t=fill`,
-      font ? `drawtext=fontfile=${font}:text='${label}':x=16:y=16:fontsize=28:fontcolor=${ink}` : `drawtext=text='${label}':x=16:y=16:fontsize=28:fontcolor=${ink}`,
-      `drawbox=x=36:y=500:w=288:h=42:color=${accent}:t=fill`,
-      font ? `drawtext=fontfile=${font}:text='THIS LOOK':x=78:y=508:fontsize=24:fontcolor=${bg}` : `drawtext=text='THIS LOOK':x=78:y=508:fontsize=24:fontcolor=${bg}`,
-    ].join(',');
-    execFile('ffmpeg', ['-v', 'error', '-y', '-i', frame, '-vf', vf, '-q:v', '4', target], {timeout: 15000, windowsHide: true}, fail => {
-      try { rmSync(frame, {force: true}); } catch { /* temp frame */ }
-      if (fail || !existsSync(target)) return sendJson(res, 500, {error: 'Could not draw that style sample.'});
-      send();
+    let py = 'python3';
+    try { py = effectsPython(); } catch { /* crop with whatever python can run */ }
+    execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'cropjpg', frame, filled], {timeout: 15000, windowsHide: true}, cropFail => {
+      if (cropFail || !existsSync(filled)) return sendJson(res, 500, {error: 'Could not fill that style sample.'});
+      let look = {}, title = theme;
+      try { const meta = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')); look = meta.look || {}; title = meta.title || theme; } catch { /* defaults */ }
+      const font = styleFont(themeDir, look.head);
+      const vf = styleLookFilters(theme, look, title, font).join(',');
+      execFile('ffmpeg', ['-v', 'error', '-y', '-i', filled, '-vf', vf, '-q:v', '4', target], {timeout: 15000, windowsHide: true}, fail => {
+        try { rmSync(frame, {force: true}); rmSync(filled, {force: true}); } catch { /* temp frames */ }
+        if (fail || !existsSync(target)) return sendJson(res, 500, {error: 'Could not draw that style sample.'});
+        send();
+      });
     });
   });
 }
@@ -561,7 +604,7 @@ function api(req, res, path) {
       } catch { /* still preparing */ }
       const status = importStatus(name);
       if (status.title) title = status.title;
-      if (status.state === 'ready') prepareEdit(name);
+      if (status.state === 'ready') { prepareEdit(name); try { fillProjectFootage(name); } catch { /* keep the original frame if fill fails */ } }
       const source = join(dir, name, 'footage.mp4');
       return {name, title, state: status.state, theme, error: status.error, step: status.step, pct: status.pct, thumb: `/api/library-thumb?project=${name}&at=3`, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json'))};
     }).filter(video => existsSync(join(dir, video.name, 'source.mp4')) || existsSync(join(dir, video.name, 'storyboard.json')));
@@ -575,9 +618,10 @@ function api(req, res, path) {
     if (!/^[a-z0-9-]+$/.test(project)) return sendJson(res, 400, {error: 'Unknown video.'});
     const cut = join(root, 'projects', project, 'out', 'cut.mp4');
     const fromCut = url.searchParams.get('from') === 'cut' && existsSync(cut);
+    try { fillProjectFootage(project); } catch { /* the thumb can still crop the bars */ }
     const video = fromCut ? cut : ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
     if (!video) return sendJson(res, 404, {error: 'No video yet.'});
-    const stamp = `${fromCut ? 'cut-' : ''}fill-${Math.round(at * 100)}.jpg`;
+    const stamp = `${fromCut ? 'cut-' : ''}fill3-${Math.round(at * 100)}.jpg`;
     return sendStill(res, video, join(root, 'projects', project, 'thumbnails', stamp), at);
   }
   if (req.method === 'GET' && path === '/api/finished-thumb') {
