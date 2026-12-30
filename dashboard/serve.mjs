@@ -562,7 +562,7 @@ function sendStyleThumb(req, res, theme, project) {
     ? ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file))
     : join(root, 'examples', 'talking-head', 'footage.mp4');
   if (!video || !existsSync(video)) return sendJson(res, 404, {error: 'No picture for that style yet.'});
-  const stamp = `look3-${theme}-${project || 'sample'}-${Math.round(statSync(video).mtimeMs)}.jpg`;
+  const stamp = `look4-${theme}-${project || 'sample'}-${Math.round(statSync(video).mtimeMs)}.jpg`;
   const target = join(root, '.cache', 'style-thumbs', stamp);
   const send = () => {
     res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'no-store'});
@@ -572,7 +572,7 @@ function sendStyleThumb(req, res, theme, project) {
   mkdirSync(dirname(target), {recursive: true});
   const frame = `${target}.frame.jpg`;
   const filled = `${target}.fill.jpg`;
-  execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1.2', '-i', video, '-frames:v', '1', frame], {timeout: 15000, windowsHide: true}, error => {
+  execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '3', '-i', video, '-frames:v', '1', frame], {timeout: 15000, windowsHide: true}, error => {
     if (error || !existsSync(frame)) return sendJson(res, 500, {error: 'Could not grab a frame for that style.'});
     let py = 'python3';
     try { py = effectsPython(); } catch { /* crop with whatever python can run */ }
@@ -614,14 +614,14 @@ function api(req, res, path) {
   if (req.method === 'GET' && path === '/api/library-thumb') {
     const url = new URL(req.url, 'http://localhost');
     const project = url.searchParams.get('project') || '';
-    const at = Number(url.searchParams.get('at') || 1);
+    const at = Number(url.searchParams.get('at') || 3);
     if (!/^[a-z0-9-]+$/.test(project)) return sendJson(res, 400, {error: 'Unknown video.'});
     const cut = join(root, 'projects', project, 'out', 'cut.mp4');
     const fromCut = url.searchParams.get('from') === 'cut' && existsSync(cut);
     try { fillProjectFootage(project); } catch { /* the thumb can still crop the bars */ }
     const video = fromCut ? cut : ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
     if (!video) return sendJson(res, 404, {error: 'No video yet.'});
-    const stamp = `${fromCut ? 'cut-' : ''}fill3-${Math.round(at * 100)}.jpg`;
+    const stamp = `${fromCut ? 'cut-' : ''}fill4-${Math.round(at * 100)}.jpg`;
     return sendStill(res, video, join(root, 'projects', project, 'thumbnails', stamp), at);
   }
   if (req.method === 'GET' && path === '/api/finished-thumb') {
@@ -630,7 +630,7 @@ function api(req, res, path) {
     const video = resolve(root, file);
     if (!video.startsWith(root + sep) || !existsSync(video) || !/\.(mp4|mov|webm)$/i.test(video)) return sendJson(res, 404, {error: 'No video.'});
     const at = 3;
-    return sendStill(res, video, join(dirname(video), 'thumbnails', `${file.split('/').pop()}.fill3.jpg`), at);
+    return sendStill(res, video, join(dirname(video), 'thumbnails', `${file.split('/').pop()}.fill4.jpg`), at);
   }
   if (req.method === 'GET' && path === '/api/arve/piece-thumb') {
     const url = new URL(req.url, 'http://localhost');

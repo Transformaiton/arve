@@ -8,13 +8,14 @@ import {resolveStyle, captionStyle, loadStyleFonts} from '/library/_shared/style
 import {faceKeep, readOccupancy, placeCaption, captionCost, overlap, area} from '/library/_shared/placement.js';
 import {measureCaption, measureTexts} from '/library/_shared/inspect.js';
 import {buildFootageTimeline, zoomAt, panesAt, faceInFrame, faceSeen, projectStats, DEFAULT_THEME, VISUAL_REGION} from '/pipeline/timeline.js';
+import {themeFilter} from '/pipeline/theme-grade.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, attrs = {}, ...children) => { const node = Object.assign(document.createElement(tag), attrs); node.append(...children); return node; };
 const box = (node, r) => Object.assign(node.style, {position: 'absolute', left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px'});
 const fill = node => { Object.assign(node.style, {position: 'absolute', inset: '0'}); return node; };
 
-export async function run({project, storyboard, renderMode, embed = false}) {
+export async function run({project, storyboard, renderMode, embed = false, mute = false}) {
   const frame = $('frame'), base = `/projects/${project}/`;
   const get = async file => { const response = await fetch(base + file, {cache: 'no-store'}); return response.ok ? response.json() : null; };
   const words = (await get('words.json'))?.words ?? [], faces = await get('faces.json');
@@ -36,9 +37,11 @@ export async function run({project, storyboard, renderMode, embed = false}) {
   // Preview only. With layouts the clip sits in windows over a backdrop; the combiner draws the same thing itself (pipeline/composite.py).
   let backdrop = null, blurred = null, windows = [];
   if (video) {
-    video.muted = false;
+    video.muted = Boolean(mute);
+    const grade = storyboard.styleChosen ? themeFilter(themeName) : '';
+    if (grade) video.style.filter = grade;
     if (layouts) {
-      backdrop = fill(el('div')); blurred = source(); Object.assign(fill(blurred).style, {width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(40px) brightness(.62) saturate(.85)', transform: 'scale(1.3)'}); backdrop.append(blurred); frame.append(backdrop);
+      backdrop = fill(el('div')); blurred = source(); Object.assign(fill(blurred).style, {width: '100%', height: '100%', objectFit: 'cover', filter: `blur(40px) brightness(.62) saturate(.85)${grade ? ` ${grade}` : ''}`, transform: 'scale(1.3)'}); backdrop.append(blurred); frame.append(backdrop);
     } else { Object.assign(video.style, {position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover'}); frame.append(video); }
   }
   const under = fill(el('div')); frame.append(under);          // overlays marked "behind": true sit under the clip's windows

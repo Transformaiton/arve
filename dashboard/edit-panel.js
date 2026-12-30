@@ -59,7 +59,7 @@ export async function mountEditPanel(root, {theme, project, onTheme, stylesOnly 
       const img = document.createElement('img');
       img.alt = `${look.title || name} preview`;
       img.loading = 'lazy';
-      img.src = `/api/arve/style-thumb?theme=${encodeURIComponent(name)}${project ? `&project=${encodeURIComponent(project)}` : ''}&v=look3`;
+      img.src = `/api/arve/style-thumb?theme=${encodeURIComponent(name)}${project ? `&project=${encodeURIComponent(project)}` : ''}&v=look4`;
       img.addEventListener('error', () => { img.hidden = true; preview.hidden = false; });
       img.addEventListener('load', () => { preview.hidden = true; });
       const label = document.createElement('span');
@@ -126,7 +126,7 @@ export async function mountEditPanel(root, {theme, project, onTheme, stylesOnly 
       const img = document.createElement('img');
       img.alt = '';
       img.loading = 'lazy';
-      if (tab === 'captions') img.src = `/api/arve/style-thumb?theme=${encodeURIComponent(current)}${project ? `&project=${encodeURIComponent(project)}` : ''}`;
+      if (tab === 'captions') img.src = `/api/arve/style-thumb?theme=${encodeURIComponent(current)}${project ? `&project=${encodeURIComponent(project)}` : ''}&v=look4`;
       else if (tab === 'effects') img.src = `/api/arve/effect-thumb?theme=${encodeURIComponent(current)}&id=${encodeURIComponent(item.id)}`;
       else img.src = `/api/arve/piece-thumb?theme=${encodeURIComponent(current)}&piece=${encodeURIComponent(piece)}`;
       img.addEventListener('error', () => { img.hidden = true; tile.hidden = false; });

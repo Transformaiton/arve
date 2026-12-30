@@ -8,6 +8,7 @@ import {buildTimeline, buildFootageTimeline} from '/pipeline/timeline.js';
 import {sectionsOf, lanesOf, within, touching, referenceOf, sectionAt, secs} from '/pipeline/sections.js';
 import {aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
 import {mountEditPanel} from '/dashboard/edit-panel.js';
+import {themeFilter} from '/pipeline/theme-grade.js';
 
 await loadAiName();
 const remakeButton = document.getElementById('remake');
@@ -106,6 +107,9 @@ async function review(name) {
   const step = n => { video.pause(); seek((Math.floor(now() * fps + 1e-3) + n + .5) / fps); };        // the middle of the frame, so the picture is that frame for certain
   const toggle = () => { if (!hasVideo()) return; if (video.paused) { if (state.sel && state.loop && (now() < state.sel.start - .05 || now() >= state.sel.end - 1 / fps)) seek(state.sel.start); else if (now() >= D - 1.5 / fps) seek(0); video.play().catch(() => {}); } else video.pause(); };
   $('play').addEventListener('click', toggle); video.addEventListener('click', toggle);
+  $('screen')?.addEventListener('click', event => { if ($('draft') && !$('draft').hidden && event.target.id !== 'video') toggle(); });
+  video.addEventListener('play', () => { if ($('draft') && !$('draft').hidden) $('draft').contentWindow?.draft?.play?.(); });
+  video.addEventListener('pause', () => { if ($('draft') && !$('draft').hidden) $('draft').contentWindow?.draft?.pause?.(); });
   $('back1').addEventListener('click', () => step(-1)); $('fwd1').addEventListener('click', () => step(1));
   $('seek').addEventListener('input', e => { video.pause(); seek(Number(e.target.value)); });
   $('speed').addEventListener('change', e => { video.playbackRate = Number(e.target.value); });
@@ -516,6 +520,7 @@ async function review(name) {
     if (playing) { const x = t / D * track.clientWidth; if (x < scroll.scrollLeft || x > scroll.scrollLeft + scroll.clientWidth - 30) scroll.scrollLeft = x - scroll.clientWidth * .15; }
     $('play').textContent = playing ? 'Pause' : 'Play'; if (document.activeElement !== $('seek')) $('seek').value = String(t);
     $('clock').textContent = `${t.toFixed(2)} / ${D.toFixed(2)} s · f${Math.floor(t * fps + 1e-3)}`;
+    if ($('draft') && !$('draft').hidden) $('draft').contentWindow?.draft?.seek?.(t);
     const here = sectionAt(sections, t);
     // The note follows the playhead (the Frame.io way): while the note box is empty, the selection is the scene under the
     // playhead, so a note is never filed on a scene they have already moved away from. Typing freezes it (they are looking at
@@ -605,12 +610,46 @@ async function review(name) {
   window.__ready = true;
 }
 
-function showStyledPreview(name) {
+function fitDraft() {
+  const draft = $('draft'), screen = $('screen');
+  if (!draft || draft.hidden || !screen) return;
+  const box = screen.getBoundingClientRect();
+  const scale = Math.min(Math.max(0.05, (box.width - 16) / 1080), Math.max(0.05, (box.height - 16) / 1920));
+  draft.style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+
+function showStyledPreview(name, theme) {
   const draft = $('draft'), video = $('video');
-  if (draft) draft.hidden = true;
   if (video) {
-    video.hidden = false;
     if (!video.getAttribute('src')) video.src = `/projects/${name}/footage.mp4`;
+    if (theme) video.style.filter = themeFilter(theme);
+    video.hidden = false;
+    video.style.opacity = '1';
+  }
+  if (!draft) return;
+  draft.hidden = false;
+  const src = `/pipeline/draft/?project=${encodeURIComponent(name)}&render=1&embed=1&mute=1&v=${Date.now()}`;
+  const ready = () => {
+    const api = draft.contentWindow?.draft;
+    if (!api) return setTimeout(ready, 80);
+    for (const clip of draft.contentWindow.document.querySelectorAll('video')) clip.muted = true;
+    const videoEl = $('video');
+    let t = videoEl?.currentTime || 0;
+    if (t < 0.35) {                     // the first frames are still empty: graphics and captions land a beat later
+      t = 1.2;
+      if (videoEl) videoEl.currentTime = t;
+    }
+    api.seek(t);
+    if (videoEl && !videoEl.paused) api.play?.();
+    if (videoEl) videoEl.style.opacity = '0';
+    fitDraft();
+  };
+  draft.addEventListener('load', ready, {once: true});
+  draft.src = src;
+  fitDraft();
+  if (!showStyledPreview.watching) {
+    showStyledPreview.watching = true;
+    new ResizeObserver(fitDraft).observe($('screen'));
   }
 }
 
@@ -622,7 +661,7 @@ async function mountTimelineEditor(name, storyboard, sections) {
   let phase = storyboard.styleChosen ? 'edit' : 'style';
   document.body.dataset.phase = phase;
   if (render) render.hidden = phase !== 'edit';
-  if (phase === 'edit') showStyledPreview(name);
+  if (phase === 'edit') showStyledPreview(name, storyboard.theme);
   const waitRender = async label => {
     const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
     if (learn) learn.hidden = false;
@@ -661,7 +700,7 @@ async function mountTimelineEditor(name, storyboard, sections) {
     phase = 'edit';
     document.body.dataset.phase = 'edit';
     if (render) render.hidden = false;
-    showStyledPreview(name);
+    showStyledPreview(name, theme);
     await editor.setPhase('edit');
   };
   const editor = await mountEditPanel(panel, {
@@ -693,19 +732,13 @@ async function mountTimelineEditor(name, storyboard, sections) {
         const captions = String(item.piece || '').split('/').pop();
         await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: item.theme || storyboard.theme, captions})});
         toast(`${item.name || captions} captions are on. Render when you are ready.`);
-        showStyledPreview(name);
+        showStyledPreview(name, item.theme || storyboard.theme);
         return;
       }
       const response = await fetch(`/api/projects/${name}/overlay`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(payload)});
-      if (response.ok) { toast(`${item.name || item.piece} is on ${scene.title || scene.id}.`); showStyledPreview(name); }
+      if (response.ok) { toast(`${item.name || item.piece} is on ${scene.title || scene.id}.`); showStyledPreview(name, storyboard.theme); }
     });
   }
   if (render) render.addEventListener('click', () => waitRender('Rendering the video'));
-  const draft = $('draft');
-  $('play')?.addEventListener('click', () => {
-    const api = draft?.contentWindow?.draft;
-    if (!draft || draft.hidden || !api) return;
-    if ($('video')?.paused) api.play?.(); else api.pause?.();
-  });
   return editor;
 }

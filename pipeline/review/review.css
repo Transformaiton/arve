@@ -49,7 +49,7 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 body.review[data-phase=style] #top{display:none}
 body.review[data-phase=style] #side{grid-template-rows:minmax(0,1fr)}
 body.review[data-phase=edit] #top{display:none}
-#draft{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;border:1px solid #33287a;border-radius:12px;background:#000}
+#draft{position:absolute;left:50%;top:50%;width:1080px;height:1920px;border:1px solid #33287a;border-radius:12px;background:#000;transform-origin:center center;pointer-events:none}
 #video[hidden],#draft[hidden]{display:none!important}
 #stage{display:flex;flex-direction:column;background:#08061a;border-right:1px solid var(--line);min-height:0}
 #screen{position:relative;flex:1;min-height:0;display:flex;align-items:stretch;justify-content:center;overflow:hidden;padding:8px}
