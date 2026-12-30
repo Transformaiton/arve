@@ -38,7 +38,14 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 #list a.project.novideo{opacity:.6}
 
 /* ---------- layout ---------- */
-#app{display:grid;grid-template-columns:var(--stage) minmax(0,1fr);min-height:0}
+#app{display:grid;grid-template-columns:var(--stage) minmax(0,1fr) minmax(260px,320px);min-height:0}
+#learn{position:fixed;inset:54px 0 56px;z-index:35;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0c0820ee;color:var(--cream);padding:24px;text-align:center}
+#learn[hidden]{display:none!important}
+.learn-bar{width:min(420px,80vw);height:10px;border-radius:999px;background:#241a55;overflow:hidden}
+.learn-bar i{display:block;height:100%;width:8%;background:var(--coral);transition:width .3s}
+#editor-panel{min-height:0;overflow:auto;border-left:1px solid var(--line);background:var(--navy);padding:12px}
+#render-video{position:fixed;right:18px;bottom:72px;z-index:36}
+body.review[data-phase=style] #inspector,body.review[data-phase=style] #marks{opacity:.92}
 #stage{display:flex;flex-direction:column;background:#08061a;border-right:1px solid var(--line);min-height:0}
 #screen{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
 #video{width:auto;height:auto;max-width:100%;max-height:100%;aspect-ratio:9/16;object-fit:contain;object-position:center center;background:#000;border:1px solid #33287a;border-radius:12px;display:block;cursor:pointer}
@@ -111,6 +118,7 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 .sec:hover{border-color:var(--cyan)}
 .sec.current{border-color:var(--cream)}
 .sec.selected{border-color:var(--coral);box-shadow:0 0 0 2px var(--coral)}
+.sec.over{outline:2px solid var(--coral)}
 .sec .txt{position:absolute;left:78px;right:6px;bottom:10px;z-index:1;display:flex;flex-direction:column;gap:1px;min-width:0;pointer-events:none}
 .sec .txt b{font:700 11.5px/1.15 "Dash Text";color:var(--cream);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sec .txt span{font:500 10px/1.2 "Dash Mono";color:var(--yellow);white-space:nowrap;overflow:hidden}

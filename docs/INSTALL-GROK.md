@@ -48,7 +48,7 @@ In a terminal, after the Grok command-line tool is installed:
 Set up ARVE from https://github.com/Transformaiton/arve in this folder
 ```
 
-Grok will ask once if it may install git, Git LFS, Node, ffmpeg, and uv, and then download about 2 GB of editing tools. Say yes. You should not be asked to install Claude or Codex.
+Grok will ask once if it may install git, Git LFS, Node, ffmpeg, uv, and yt-dlp, and then download about 2 GB of editing tools. Say yes. You should not be asked to install Claude or Codex.
 
 ## What happens next
 

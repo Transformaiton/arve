@@ -4,12 +4,17 @@ const tally = document.getElementById('tally');
 const status = document.getElementById('import-status');
 const file = document.getElementById('import-file');
 
+function timelineHref(name) {
+  return `/pipeline/review/?project=${encodeURIComponent(name)}`;
+}
+
 function row(video) {
   const li = document.createElement('li');
+  li.className = 'vid-card';
   const a = document.createElement('a');
   a.className = 'vid';
-  const ready = video.state === 'ready';
-  a.href = ready ? `/dashboard/video.html?project=${encodeURIComponent(video.name)}` : '#';
+  const ready = video.state === 'ready' || video.state === 'preparing' || video.state === 'imported';
+  a.href = ready ? timelineHref(video.name) : '#';
   const thumb = document.createElement('img');
   thumb.className = 'thumb';
   thumb.alt = '';
@@ -17,13 +22,27 @@ function row(video) {
   else thumb.hidden = true;
   const title = document.createElement('b');
   title.textContent = video.title || video.name;
+  title.title = video.title || video.name;
   const small = document.createElement('small');
   const label = document.createElement('span');
-  label.textContent = video.state === 'preparing' ? 'Preparing…' : video.state === 'failed' ? (video.error || 'Could not prepare') : 'Open video';
+  label.textContent = video.state === 'preparing' ? (video.step || 'Learning the video…') : video.state === 'failed' ? (video.error || 'Could not prepare') : 'Open timeline';
   small.append(label);
   a.append(thumb, title, small);
   if (!ready) a.addEventListener('click', event => event.preventDefault());
-  li.append(a);
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'vid-delete';
+  remove.textContent = 'Delete';
+  remove.addEventListener('click', async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!confirm(`Delete ${video.title || video.name}?`)) return;
+    const response = await fetch(`/api/library/${encodeURIComponent(video.name)}`, {method: 'DELETE'});
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) { status.textContent = body.error || 'Could not delete that video.'; return; }
+    load().catch(() => {});
+  });
+  li.append(a, remove);
   return li;
 }
 
@@ -40,6 +59,7 @@ function finishedRow(item) {
   if (!item.thumb) thumb.hidden = true;
   const caption = document.createElement('b');
   caption.textContent = item.title;
+  caption.title = item.title;
   const hint = document.createElement('small');
   hint.textContent = 'Play';
   button.append(thumb, caption, hint);
@@ -52,6 +72,20 @@ function finishedRow(item) {
     li.replaceChildren(video, caption);
   });
   li.append(button);
+  if (item.project) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'vid-delete';
+    remove.textContent = 'Delete';
+    remove.addEventListener('click', async event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!confirm(`Delete ${item.title}?`)) return;
+      const response = await fetch(`/api/library/${encodeURIComponent(item.project)}`, {method: 'DELETE'});
+      if (response.ok) load().catch(() => {});
+    });
+    li.append(remove);
+  }
   return li;
 }
 
@@ -61,7 +95,7 @@ async function load() {
   tally.textContent = videos.length ? `${videos.length} in the library` : 'No videos yet. Press Import video.';
   library.replaceChildren(...(videos.length ? videos.map(row) : [empty('No videos yet. Press Import video.')]));
   finished.replaceChildren(...(data.finished?.length ? data.finished.map(finishedRow) : [empty('Nothing finished yet.')]));
-  if (videos.some(video => video.state === 'preparing')) setTimeout(load, 2000);
+  if (videos.some(video => video.state === 'preparing')) setTimeout(load, 1500);
 }
 
 function empty(text) {
@@ -92,8 +126,10 @@ file.addEventListener('change', async () => {
   status.textContent = `Copying ${picked.name}…`;
   const response = await fetch('/api/import', {method: 'POST', headers: {'content-type': 'application/octet-stream', 'x-filename': picked.name}, body: picked});
   const body = await response.json().catch(() => ({}));
-  status.textContent = response.ok ? `${picked.name} is in your library.` : (body.error || 'Could not import that video.');
   file.value = '';
-  load().catch(() => {});
+  if (!response.ok) { status.textContent = body.error || 'Could not import that video.'; return; }
+  status.textContent = `${picked.name} is in your library.`;
+  if (body.project) location.href = timelineHref(body.project);
+  else load().catch(() => {});
 });
 load().catch(() => { library.replaceChildren(empty('Could not load your videos.')); });

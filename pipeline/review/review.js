@@ -7,6 +7,7 @@
 import {buildTimeline, buildFootageTimeline} from '/pipeline/timeline.js';
 import {sectionsOf, lanesOf, within, touching, referenceOf, sectionAt, secs} from '/pipeline/sections.js';
 import {aiName, CLI_ONLY, loadAiName} from '/arve/ui/agent-name.js';
+import {mountEditPanel} from '/dashboard/edit-panel.js';
 
 await loadAiName();
 const remakeButton = document.getElementById('remake');
@@ -65,9 +66,26 @@ async function listProjects() {
 }
 
 // ---------- one project ----------
+async function waitForLearning(name) {
+  const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
+  if (learn) learn.hidden = false;
+  $('title').textContent = name;
+  for (;;) {
+    const status = await getJson(`/api/import/${name}`, true) || {};
+    if (title) title.textContent = status.state === 'failed' ? 'Could not learn this video' : 'Learning this video';
+    if (step) step.textContent = status.error || status.step || 'Preparing the picture, transcribing, and dividing into scenes.';
+    if (fill) fill.style.width = `${Math.max(6, Number(status.pct) || 8)}%`;
+    if (status.state === 'failed') throw Error(status.error || 'Could not learn this video.');
+    const story = await getJson(`/projects/${name}/storyboard.json`, true);
+    if (story) { if (learn) learn.hidden = true; return story; }
+    await new Promise(resolve => setTimeout(resolve, 800));
+  }
+}
+
 async function review(name) {
   const base = `/projects/${name}/`, api = `/api/projects/${name}/`;
-  const storyboard = await getJson(base + 'storyboard.json', true);
+  let storyboard = await getJson(base + 'storyboard.json', true);
+  if (!storyboard) storyboard = await waitForLearning(name);
   if (!storyboard) throw Error(`There is no project called “${name}” (no projects/${name}/storyboard.json).`);
   const words = storyboard.footage ? (await getJson(base + 'words.json', true))?.words ?? [] : [];
   const edl = storyboard.footage ? await getJson(base + 'edit/edl.json', true) : null;      // the cut's pieces: trimming needs it
@@ -100,8 +118,8 @@ async function review(name) {
     for (const id of ['play', 'back1', 'fwd1', 'mute', 'speed']) $(id).disabled = !v;
     if (!v) { video.removeAttribute('src'); return; }
     state.version = v.file; state.modified = v.modified;
-    $('version').replaceChildren(...state.versions.map(x => h('option', {value: x.file, selected: x.file === v.file}, x.file === 'cut.mp4' ? 'Latest version' : `Earlier: version ${x.file.replace(/^cut-v?|\.mp4$/g, '')}`)));
-    video.src = `${base}out/${v.file}?v=${v.modified}`; video.playbackRate = Number($('speed').value);
+    $('version').replaceChildren(...state.versions.map(x => h('option', {value: x.file, selected: x.file === v.file}, x.file === 'cut.mp4' ? 'Latest version' : x.preview ? 'Imported video' : `Earlier: version ${x.file.replace(/^cut-v?|\.mp4$/g, '')}`)));
+    video.src = `${base}${v.preview ? '' : 'out/'}${v.file}?v=${v.modified}`; video.playbackRate = Number($('speed').value);
     video.addEventListener('loadedmetadata', () => { seek(at); if (playing) video.play().catch(() => {}); }, {once: true});
     thumbnails();
   }
@@ -342,7 +360,7 @@ async function review(name) {
       }}, 'Undo'))));
   }
   async function thumbnails() {
-    if (!state.versions.length) return;
+    if (!state.versions.length || state.versions.every(v => v.preview)) return;
     const closed = [0.8, 3.0, 5.0, 5.4];
     const times = sections.map(s => closed.find(time => time >= s.start && time < s.end) ?? Math.round((s.start + Math.min(0.4, (s.end - s.start) / 2)) * 100) / 100);
     try { const {thumbs} = await send('POST', api + 'thumbnails', {file: state.version, times}); thumbs.forEach(t => { const i = times.indexOf(t.t); if (i < 0 || !t.url) return; let img = secEls[i].querySelector('.sec-thumb'); if (!img) { img = h('img', {class: 'sec-thumb', alt: ''}); secEls[i].prepend(img); } img.src = t.url; }); } catch (error) { console.warn('Thumbnails:', error.message); }
@@ -580,8 +598,79 @@ async function review(name) {
   });
   $('reopen').addEventListener('click', async () => { try { await send('DELETE', api + 'final'); toast('Reopened'); } catch (error) { toast(error.message, true); } await refreshFinal().catch(() => {}); });
 
+  await mountTimelineEditor(name, storyboard, sections);
   drawSelection(); await refresh(); restoreDraft(); setZoom(1); refreshApply().catch(() => {}); refreshFinal().catch(() => {});
   setInterval(() => { if (!document.hidden) { refresh().catch(() => {}); refreshApply().catch(() => {}); refreshFinal().catch(() => {}); } }, 4000);
   window.__review = {state, sections, select, seek};      // for checks from a console or a headless browser
   window.__ready = true;
+}
+
+async function mountTimelineEditor(name, storyboard, sections) {
+  const panel = $('editor-panel');
+  const render = $('render-video');
+  if (!panel) return;
+  panel.hidden = false;
+  const review = await getJson(`/api/projects/${name}/review`, true);
+  const hasCut = Boolean(review?.versions?.some(item => item.file === 'cut.mp4'));
+  let phase = hasCut ? 'edit' : 'style';
+  document.body.dataset.phase = phase;
+  if (render) render.hidden = phase !== 'edit';
+  const waitApply = async label => {
+    const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
+    if (learn) learn.hidden = false;
+    if (title) title.textContent = label;
+    if (step) step.textContent = 'The connected AI is editing in this style.';
+    if (fill) fill.style.width = '35%';
+    const started = await fetch(`/api/projects/${name}/render`, {method: 'POST'});
+    if (!started.ok) {
+      const body = await started.json().catch(() => ({}));
+      if (step) step.textContent = body.error || 'Could not start the render.';
+      return;
+    }
+    for (let i = 0; i < 240; i++) {
+      const board = await getJson(`/api/projects/${name}/storyboard`, true);
+      const latest = await getJson(`/api/projects/${name}/review`, true);
+      const cutReady = Boolean(latest?.versions?.some(item => item.file === 'cut.mp4'));
+      if (fill) fill.style.width = `${Math.min(92, 35 + i / 3)}%`;
+      if (cutReady && !board?.make?.running) break;
+      if (board?.make && board.make.running === false && board.make.code && board.make.code !== 0) {
+        if (step) step.textContent = 'The render stopped. Open the notes or try Render again.';
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+    if (learn) learn.hidden = true;
+    location.reload();
+  };
+  const applyWhole = async theme => {
+    await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme})});
+    await waitApply(`Applying the ${theme} style`);
+  };
+  const editor = await mountEditPanel(panel, {
+    theme: storyboard.theme,
+    stylesOnly: phase === 'style',
+    phase,
+    onTheme: applyWhole,
+  });
+  for (const el of document.querySelectorAll('.sec')) {
+    el.addEventListener('dragover', event => { event.preventDefault(); el.classList.add('over'); });
+    el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('drop', async event => {
+      event.preventDefault();
+      el.classList.remove('over');
+      const item = JSON.parse(event.dataTransfer.getData('application/json') || '{}');
+      const scene = sections.find(section => section.id === el.dataset.id);
+      if (!scene) return;
+      if (item.kind === 'style' && item.theme) {
+        await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: item.theme, scene: scene.id})});
+        await waitApply(`Applying the ${item.theme} style to ${scene.title || scene.id}`);
+        return;
+      }
+      if (!item.piece || phase !== 'edit') return;
+      const response = await fetch(`/api/projects/${name}/overlay`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({...item, scene: scene.id, start: scene.start, end: scene.end})});
+      if (response.ok) toast(`${item.name || item.piece} is on ${scene.title || scene.id}.`);
+    });
+  }
+  if (render) render.addEventListener('click', () => waitApply('Rendering the video'));
+  return editor;
 }

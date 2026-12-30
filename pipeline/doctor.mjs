@@ -4,6 +4,7 @@ import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {findFile, paths, browserName, root, voiceModelFiles} from './tools.mjs';
+import {ytDlpBin} from './yt-dlp.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -28,6 +29,7 @@ export function checks() {
     {name: 'node', ok: nodeMajor >= 22, detail: `v${process.versions.node}${nodeMajor >= 22 ? '' : ' (need 22 or newer)'}`},
     command('ffmpeg', ['-version'], 'ffmpeg'),
     command('uv', ['--version'], 'uv'),
+    {name: 'yt-dlp', ...(() => { const bin = ytDlpBin(); if (!bin) return {ok: false, detail: 'not installed (needed to learn a style from a reel)'}; const version = run(bin, ['--version']); return {ok: version.ok, detail: version.ok ? (version.detail || bin) : (version.detail || version.error || 'yt-dlp failed')}; })()},
     {name: 'npm packages', ok: existsSync(join(root, 'node_modules')), detail: existsSync(join(root, 'node_modules')) ? 'node_modules is present' : 'run npm install'},
     {name: 'voice environment', ok: existsSync(paths.voicePython), detail: existsSync(paths.voicePython) ? paths.voicePython : 'run npm run setup'},
     {name: 'effects environment', ok: existsSync(paths.effectsPython), detail: existsSync(paths.effectsPython) ? paths.effectsPython : 'run npm run setup'},

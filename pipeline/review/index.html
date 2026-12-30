@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/dashboard/style.css">
 <link rel="stylesheet" href="review.css">
 <link rel="stylesheet" href="/dashboard/theme-studio.css">
+<link rel="stylesheet" href="/dashboard/video.css">
 </head>
 <body class="review">
 <header id="bar">
@@ -30,6 +31,13 @@
   <p id="apply-last"></p>
   <details id="apply-more"><summary>What your AI is doing</summary><pre id="apply-log"></pre></details>
 </aside>
+
+<aside id="learn" hidden>
+  <b id="learn-title">Learning this video</b>
+  <p id="learn-step">Preparing the picture, finding the face, transcribing, and dividing into scenes.</p>
+  <div class="learn-bar"><i id="learn-fill"></i></div>
+</aside>
+<button type="button" id="render-video" class="primary" hidden>Render</button>
 
 <div id="app" hidden>
   <div id="stage">
@@ -90,6 +98,7 @@
       </div>
     </div>
   </div>
+  <aside id="editor-panel" class="edit-panel" hidden aria-label="Styles and effects"></aside>
 </div>
 <div id="toast" hidden></div>
 <script type="module" src="review.js"></script>

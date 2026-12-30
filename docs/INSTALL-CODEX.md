@@ -46,7 +46,7 @@ In the chat for that project, paste this and send it:
 Set up ARVE from https://github.com/Transformaiton/arve in this folder
 ```
 
-Codex will ask once if it may install git, Git LFS, Node, ffmpeg, and uv, and then download about 2 GB of editing tools. Say yes. You should not be asked again, and you should not be asked to install Claude or Grok.
+Codex will ask once if it may install git, Git LFS, Node, ffmpeg, uv, and yt-dlp, and then download about 2 GB of editing tools. Say yes. You should not be asked again, and you should not be asked to install Claude or Grok.
 
 ## What happens next
 

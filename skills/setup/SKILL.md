@@ -43,7 +43,7 @@ If `git` or `git-lfs` is missing, install them in the next step. Do not stop to 
 
 ## 2. One yes, then every tool
 
-Ask once, in one sentence: "I'll install git, Git LFS, Node 22, ffmpeg, and uv if any are missing, then download about 2 GB of editing tools. OK?"
+Ask once, in one sentence: "I'll install git, Git LFS, Node 22, ffmpeg, uv, and yt-dlp if any are missing, then download about 2 GB of editing tools. OK?"
 
 After they agree, do not ask again. Run the script for their system and show its output, including failures:
 

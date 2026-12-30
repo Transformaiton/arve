@@ -11,11 +11,12 @@
 // Needs `uv` and FFmpeg on PATH. Safe to run again: finished steps are skipped.
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync} from 'node:fs';
+import {chmodSync, cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readSync, closeSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {join} from 'node:path';
 import {root, tools, paths, voiceModelFiles, findFile, browserName} from './tools.mjs';
+import {ytDlpBin} from './yt-dlp.mjs';
 import {writeSetupStamp} from './projects-dir.mjs';
 
 const WIN = process.platform === 'win32';
@@ -98,6 +99,18 @@ try {
   await media();
   for (const command of ['uv', 'ffmpeg']) if (!has(command)) throw Error(`"${command}" is required and was not found on PATH.`);
   mkdirSync(tools, {recursive: true});
+  mkdirSync(join(tools, 'bin'), {recursive: true});
+  if (!ytDlpBin()) {
+    console.log('… installing yt-dlp');
+    const dest = join(tools, 'bin', WIN ? 'yt-dlp.exe' : 'yt-dlp');
+    const url = WIN ? 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' : 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp';
+    const response = await fetch(url);
+    if (!response.ok) throw Error(`Could not download yt-dlp (${response.status})`);
+    writeFileSync(dest, Buffer.from(await response.arrayBuffer()));
+    try { chmodSync(dest, 0o755); } catch { /* Windows */ }
+    if (!ytDlpBin()) throw Error('yt-dlp downloaded but could not be run');
+  }
+  console.log('✓ yt-dlp');
   venv('voice', paths.voicePython, 'requirements-voice.txt', 'import kokoro_onnx, phonemizer, soundfile');
   venv('effects', paths.effectsPython, 'requirements-effects.txt', 'import cv2, numpy, moderngl');
   venv('transcribe', paths.transcribePython, 'requirements-transcribe.txt', 'import faster_whisper, av');
