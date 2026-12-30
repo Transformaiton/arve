@@ -605,21 +605,29 @@ async function review(name) {
   window.__ready = true;
 }
 
+function showStyledPreview(name) {
+  const draft = $('draft'), video = $('video');
+  if (draft) draft.hidden = true;
+  if (video) {
+    video.hidden = false;
+    if (!video.getAttribute('src')) video.src = `/projects/${name}/footage.mp4`;
+  }
+}
+
 async function mountTimelineEditor(name, storyboard, sections) {
   const panel = $('editor-panel');
   const render = $('render-video');
   if (!panel) return;
   panel.hidden = false;
-  const review = await getJson(`/api/projects/${name}/review`, true);
-  const hasCut = Boolean(review?.versions?.some(item => item.file === 'cut.mp4'));
-  let phase = hasCut ? 'edit' : 'style';
+  let phase = storyboard.styleChosen ? 'edit' : 'style';
   document.body.dataset.phase = phase;
   if (render) render.hidden = phase !== 'edit';
-  const waitApply = async label => {
+  if (phase === 'edit') showStyledPreview(name);
+  const waitRender = async label => {
     const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
     if (learn) learn.hidden = false;
     if (title) title.textContent = label;
-    if (step) step.textContent = 'The connected AI is editing in this style.';
+    if (step) step.textContent = 'Rendering the video.';
     if (fill) fill.style.width = '35%';
     const started = await fetch(`/api/projects/${name}/render`, {method: 'POST'});
     if (!started.ok) {
@@ -634,7 +642,7 @@ async function mountTimelineEditor(name, storyboard, sections) {
       if (fill) fill.style.width = `${Math.min(92, 35 + i / 3)}%`;
       if (cutReady && !board?.make?.running) break;
       if (board?.make && board.make.running === false && board.make.code && board.make.code !== 0) {
-        if (step) step.textContent = 'The render stopped. Open the notes or try Render again.';
+        if (step) step.textContent = 'The render stopped. Try Render again.';
         break;
       }
       await new Promise(resolve => setTimeout(resolve, 1500));
@@ -643,11 +651,22 @@ async function mountTimelineEditor(name, storyboard, sections) {
     location.reload();
   };
   const applyWhole = async theme => {
+    const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
+    if (learn) learn.hidden = false;
+    if (title) title.textContent = `Applying the ${theme} style`;
+    if (step) step.textContent = 'Putting this look on the video. No full render yet.';
+    if (fill) fill.style.width = '70%';
     await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme})});
-    await waitApply(`Applying the ${theme} style`);
+    if (learn) learn.hidden = true;
+    phase = 'edit';
+    document.body.dataset.phase = 'edit';
+    if (render) render.hidden = false;
+    showStyledPreview(name);
+    await editor.setPhase('edit');
   };
   const editor = await mountEditPanel(panel, {
     theme: storyboard.theme,
+    project: name,
     stylesOnly: phase === 'style',
     phase,
     onTheme: applyWhole,
@@ -663,14 +682,30 @@ async function mountTimelineEditor(name, storyboard, sections) {
       if (!scene) return;
       if (item.kind === 'style' && item.theme) {
         await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: item.theme, scene: scene.id})});
-        await waitApply(`Applying the ${item.theme} style to ${scene.title || scene.id}`);
+        await applyWhole(item.theme);
         return;
       }
       if (!item.piece || phase !== 'edit') return;
-      const response = await fetch(`/api/projects/${name}/overlay`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({...item, scene: scene.id, start: scene.start, end: scene.end})});
-      if (response.ok) toast(`${item.name || item.piece} is on ${scene.title || scene.id}.`);
+      const payload = item.kind === 'captions'
+        ? null
+        : {...item, scene: scene.id, start: scene.start, end: scene.end};
+      if (item.kind === 'captions') {
+        const captions = String(item.piece || '').split('/').pop();
+        await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: item.theme || storyboard.theme, captions})});
+        toast(`${item.name || captions} captions are on. Render when you are ready.`);
+        showStyledPreview(name);
+        return;
+      }
+      const response = await fetch(`/api/projects/${name}/overlay`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(payload)});
+      if (response.ok) { toast(`${item.name || item.piece} is on ${scene.title || scene.id}.`); showStyledPreview(name); }
     });
   }
-  if (render) render.addEventListener('click', () => waitApply('Rendering the video'));
+  if (render) render.addEventListener('click', () => waitRender('Rendering the video'));
+  const draft = $('draft');
+  $('play')?.addEventListener('click', () => {
+    const api = draft?.contentWindow?.draft;
+    if (!draft || draft.hidden || !api) return;
+    if ($('video')?.paused) api.play?.(); else api.pause?.();
+  });
   return editor;
 }

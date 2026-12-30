@@ -454,6 +454,100 @@ function sendPieceThumb(req, res, theme, piece) {
   else pieceWait.push(start);
 }
 
+function styleFont(themeDir, family) {
+  const dirs = [join(themeDir, 'fonts', 'files')];
+  try {
+    const parent = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')).extends;
+    if (parent) dirs.push(join(root, 'library', 'themes', parent, 'fonts', 'files'));
+  } catch { /* no parent */ }
+  const needle = String(family || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue;
+    const files = readdirSync(dir).filter(name => /\.(ttf|otf)$/i.test(name));
+    const hit = files.find(name => name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(needle)) || files[0];
+    if (hit) return join(dir, hit);
+  }
+  return null;
+}
+
+function effectClip(theme, id) {
+  const dirs = [theme];
+  try {
+    const parent = JSON.parse(readFileSync(join(root, 'library', 'themes', theme, 'theme.json'), 'utf8')).extends;
+    if (parent) dirs.push(parent);
+  } catch { /* no parent */ }
+  for (const name of dirs) {
+    const folder = join(root, 'library', 'themes', name, 'effects');
+    try {
+      const item = JSON.parse(readFileSync(join(folder, 'catalog.json'), 'utf8')).items?.find(entry => entry.id === id);
+      if (item?.src) {
+        const file = resolve(folder, item.src);
+        if (file.startsWith(root + sep) && existsSync(file)) return file;
+      }
+    } catch { /* no catalog */ }
+    const local = join(folder, 'clips', `${id}.mp4`);
+    if (existsSync(local)) return local;
+  }
+  for (const file of [
+    join(root, 'library', '_shared', 'lighting', 'clips', `${id}.mp4`),
+    join(root, 'library', '_shared', 'lighting', 'clips', `light_${id}.mp4`),
+    join(root, 'library', 'themes', 'lifestyle', 'effects', 'clips', `${id}.mp4`),
+  ]) if (existsSync(file)) return file;
+  return null;
+}
+
+function sendEffectThumb(res, theme, id) {
+  if (!/^[a-z0-9-]+$/.test(theme) || !/^[a-z0-9_-]+$/.test(id)) return sendJson(res, 400, {error: 'Unknown effect.'});
+  const clip = effectClip(theme, id)
+    || join(root, 'library', 'themes', theme, 'effects', 'clips', 'editorial_grade.mp4')
+    || join(root, 'examples', 'talking-head', 'footage.mp4');
+  if (!existsSync(clip)) return sendJson(res, 404, {error: 'No preview for that effect.'});
+  const target = join(root, '.cache', 'effect-thumbs', `${theme}-${id}.jpg`);
+  return sendStill(res, clip, target, 0.4);
+}
+
+function sendStyleThumb(req, res, theme, project) {
+  if (!/^[a-z0-9-]+$/.test(theme)) return sendJson(res, 400, {error: 'Unknown style.'});
+  const themeDir = join(root, 'library', 'themes', theme);
+  if (!existsSync(join(themeDir, 'theme.json'))) return sendJson(res, 404, {error: 'No such style.'});
+  const video = project && /^[a-z0-9-]+$/.test(project)
+    ? ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file))
+    : join(root, 'examples', 'talking-head', 'footage.mp4');
+  if (!video || !existsSync(video)) return sendJson(res, 404, {error: 'No picture for that style yet.'});
+  const stamp = `${theme}-${project || 'sample'}-${Math.round(statSync(video).mtimeMs)}.jpg`;
+  const target = join(root, '.cache', 'style-thumbs', stamp);
+  const send = () => {
+    res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400'});
+    createReadStream(target).pipe(res);
+  };
+  if (existsSync(target) && statSync(target).size > 1000) return send();
+  mkdirSync(dirname(target), {recursive: true});
+  const frame = `${target}.frame.jpg`;
+  execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1.2', '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', frame], {timeout: 15000, windowsHide: true}, error => {
+    if (error || !existsSync(frame)) return sendJson(res, 500, {error: 'Could not grab a frame for that style.'});
+    let look = {}, title = theme;
+    try { const meta = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')); look = meta.look || {}; title = meta.title || theme; } catch { /* defaults */ }
+    const bg = String(look.surface || '#1c1c1e').replace('#', '0x');
+    const ink = String(look.ink || '#f5f5f2').replace('#', '0x');
+    const accent = String(look.accent || '#ff5a1f').replace('#', '0x');
+    const font = styleFont(themeDir, look.head);
+    const label = String(title).replace(/[:\\']/g, '').slice(0, 16);
+    const vf = [
+      `drawbox=y=0:h=58:color=${bg}:t=fill`,
+      `drawbox=y=582:h=58:color=${bg}:t=fill`,
+      `drawbox=y=58:h=6:color=${accent}:t=fill`,
+      font ? `drawtext=fontfile=${font}:text='${label}':x=16:y=16:fontsize=28:fontcolor=${ink}` : `drawtext=text='${label}':x=16:y=16:fontsize=28:fontcolor=${ink}`,
+      `drawbox=x=36:y=500:w=288:h=42:color=${accent}:t=fill`,
+      font ? `drawtext=fontfile=${font}:text='THIS LOOK':x=78:y=508:fontsize=24:fontcolor=${bg}` : `drawtext=text='THIS LOOK':x=78:y=508:fontsize=24:fontcolor=${bg}`,
+    ].join(',');
+    execFile('ffmpeg', ['-v', 'error', '-y', '-i', frame, '-vf', vf, '-q:v', '4', target], {timeout: 15000, windowsHide: true}, fail => {
+      try { rmSync(frame, {force: true}); } catch { /* temp frame */ }
+      if (fail || !existsSync(target)) return sendJson(res, 500, {error: 'Could not draw that style sample.'});
+      send();
+    });
+  });
+}
+
 function api(req, res, path) {
   if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});
   if (path === '/api/library' && req.method === 'GET') {
@@ -497,6 +591,14 @@ function api(req, res, path) {
   if (req.method === 'GET' && path === '/api/arve/piece-thumb') {
     const url = new URL(req.url, 'http://localhost');
     return sendPieceThumb(req, res, url.searchParams.get('theme') || '', url.searchParams.get('piece') || '');
+  }
+  if (req.method === 'GET' && path === '/api/arve/style-thumb') {
+    const url = new URL(req.url, 'http://localhost');
+    return sendStyleThumb(req, res, url.searchParams.get('theme') || '', url.searchParams.get('project') || '');
+  }
+  if (req.method === 'GET' && path === '/api/arve/effect-thumb') {
+    const url = new URL(req.url, 'http://localhost');
+    return sendEffectThumb(res, url.searchParams.get('theme') || '', url.searchParams.get('id') || '');
   }
   if (path === '/api/import' && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
@@ -601,18 +703,19 @@ function api(req, res, path) {
   const themePath = /^\/api\/projects\/([a-z0-9-]+)\/theme$/.exec(path);
   if (themePath && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
-    return body(req, res, 2000, ({theme, scene} = {}) => {
+    return body(req, res, 2000, ({theme, scene, captions} = {}) => {
       if (!/^[a-z0-9-]+$/.test(theme || '')) return sendJson(res, 400, {error: 'Pick a style.'});
       const result = setTheme(themePath[1], theme);
+      const file = join(root, 'projects', themePath[1], 'storyboard.json');
+      const story = JSON.parse(readFileSync(file, 'utf8'));
+      story.styleChosen = true;
+      if (captions && /^[a-z0-9-]+$/.test(captions)) story.captions = captions;
       if (scene) {
-        const file = join(root, 'projects', themePath[1], 'storyboard.json');
-        const story = JSON.parse(readFileSync(file, 'utf8'));
         story.sections = (story.sections || []).map(item => item.id === scene ? {...item, theme} : item);
-        if (!story.sections.length) story.sceneThemes = {...(story.sceneThemes || {}), [scene]: theme};
-        else story.sceneThemes = {...(story.sceneThemes || {}), [scene]: theme};
-        writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+        story.sceneThemes = {...(story.sceneThemes || {}), [scene]: theme};
         result.scene = scene;
       }
+      writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
       sendJson(res, 200, result);
     });
   }
