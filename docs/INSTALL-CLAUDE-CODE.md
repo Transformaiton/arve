@@ -51,7 +51,7 @@ Terminal:
 Set up ARVE from https://github.com/Transformaiton/arve in this folder
 ```
 
-Claude will ask once if it may install git, Git LFS, Node, ffmpeg, and uv, and then download about 2 GB of editing tools. Say yes. You should not be asked to install Codex or Grok.
+Claude will ask once if it may install git, Git LFS, Node, ffmpeg, uv, and yt-dlp, and then download about 2 GB of editing tools. Say yes. You should not be asked to install Codex or Grok.
 
 ## What happens next
 

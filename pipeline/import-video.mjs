@@ -23,23 +23,70 @@ export function importJob(project) {
   return jobs.get(project) || null;
 }
 
+function readImport(project, rootDir = root) {
+  try { return JSON.parse(readFileSync(join(rootDir, 'projects', project, 'import.json'), 'utf8')); }
+  catch { return null; }
+}
+
+function readProgress(project, rootDir = root) {
+  try { return JSON.parse(readFileSync(join(rootDir, 'projects', project, 'import-progress.json'), 'utf8')); }
+  catch { return null; }
+}
+
+/** Same original file name already in the library: reuse that project instead of adding it twice. */
+export function findExistingImport(originalName, rootDir = root) {
+  const title = String(originalName || '').replace(/\.[^.]+$/, '');
+  const slug = projectSlug(originalName);
+  const dir = join(rootDir, 'projects');
+  if (!existsSync(dir)) return null;
+  for (const name of readdirSync(dir)) {
+    if (!/^[a-z0-9-]+$/.test(name)) continue;
+    const saved = readImport(name, rootDir);
+    if (saved?.originalName && saved.originalName === originalName) return name;
+    if (saved?.title && saved.title === title) return name;
+    if (name === slug) {
+      if (existsSync(join(dir, name, 'source.mp4')) || existsSync(join(dir, name, 'storyboard.json'))) return name;
+    }
+  }
+  return null;
+}
+
+export function deleteProject(project, rootDir = root) {
+  if (!/^[a-z0-9-]+$/.test(project || '')) throw new Error('Unknown video.');
+  const dir = join(rootDir, 'projects', project);
+  if (!existsSync(dir)) throw new Error('That video is not in the library.');
+  jobs.delete(project);
+  rmSync(dir, {recursive: true, force: true});
+  return {deleted: project};
+}
+
+export function importStatus(project, rootDir = root) {
+  const live = jobs.get(project);
+  const saved = live || readImport(project, rootDir) || {};
+  const progress = readProgress(project, rootDir);
+  const dir = join(rootDir, 'projects', project);
+  let state = saved.state || (existsSync(join(dir, 'storyboard.json')) ? 'ready' : 'preparing');
+  if (existsSync(join(dir, 'storyboard.json')) && state === 'preparing' && !live) state = 'ready';
+  return {
+    project,
+    title: saved.title || project,
+    originalName: saved.originalName || null,
+    state,
+    error: saved.error || live?.error || null,
+    theme: saved.theme || 'modern',
+    step: progress?.step || (state === 'preparing' ? 'Learning the video' : state === 'ready' ? 'Ready' : null),
+    pct: progress?.pct ?? (state === 'ready' ? 100 : state === 'preparing' ? 8 : 0),
+  };
+}
+
 function hideSpawn(command, args) {
   return spawn(command, args, {cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
 }
 
-/** Start preparing a copied file. Returns immediately. */
-export function beginImport(sourceFile, originalName, theme = 'modern', {consume = false} = {}) {
-  const project = uniqueProject(projectSlug(originalName));
-  const dir = join(root, 'projects', project);
-  mkdirSync(dir, {recursive: true});
-  const dest = join(dir, 'source.mp4');
-  if (sourceFile !== dest) copyFileSync(sourceFile, dest);
-  if (consume && sourceFile !== dest) rmSync(sourceFile, {force: true});
-  const title = String(originalName || project).replace(/\.[^.]+$/, '');
-  const job = {project, title, state: 'preparing', error: null, theme, file: dest};
-  jobs.set(project, job);
-  writeFileSync(join(dir, 'import.json'), JSON.stringify(job) + '\n');
-  const child = hideSpawn(process.execPath, [join(root, 'pipeline/footage.mjs'), project, dest, '--uncut', '--theme', theme]);
+function runFootage(job) {
+  const dest = job.file;
+  const child = hideSpawn(process.execPath, [join(root, 'pipeline/footage.mjs'), job.project, dest, '--uncut', '--theme', job.theme]);
+  const dir = join(root, 'projects', job.project);
   let log = '';
   const take = chunk => { log += chunk; job.log = log.slice(-4000); };
   child.stdout.on('data', take);
@@ -53,19 +100,77 @@ export function beginImport(sourceFile, originalName, theme = 'modern', {consume
         const file = join(dir, 'storyboard.json');
         const story = JSON.parse(readFileSync(file, 'utf8'));
         delete story.plan;
-        story.title = title;
+        story.title = job.title;
         story.footage = {...story.footage, uncut: true};
         writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
-        prepareEdit(project);
+        prepareEdit(job.project);
         job.state = 'ready';
+        job.step = 'Ready';
+        job.pct = 100;
       } catch (error) {
         job.state = 'failed';
         job.error = error.message;
       }
     }
-    writeFileSync(join(dir, 'import.json'), JSON.stringify({...job, log: undefined}) + '\n');
+    writeFileSync(join(dir, 'import.json'), JSON.stringify({...job, log: undefined, file: undefined}) + '\n');
   });
+}
+
+/** Start preparing a copied file. Returns immediately. */
+export function beginImport(sourceFile, originalName, theme = 'modern', {consume = false} = {}) {
+  const existing = findExistingImport(originalName);
+  if (existing) {
+    const status = importStatus(existing);
+    if (consume && sourceFile !== join(root, 'projects', existing, 'source.mp4')) rmSync(sourceFile, {force: true});
+    if (status.state === 'ready' || status.state === 'preparing') return {...status, reused: true};
+    return resumeImport(existing);
+  }
+  const project = uniqueProject(projectSlug(originalName));
+  const dir = join(root, 'projects', project);
+  mkdirSync(dir, {recursive: true});
+  const dest = join(dir, 'source.mp4');
+  if (sourceFile !== dest) copyFileSync(sourceFile, dest);
+  if (consume && sourceFile !== dest) rmSync(sourceFile, {force: true});
+  const title = String(originalName || project).replace(/\.[^.]+$/, '');
+  const job = {project, title, originalName: String(originalName || ''), state: 'preparing', error: null, theme, file: dest, step: 'Learning the video', pct: 6};
+  jobs.set(project, job);
+  writeFileSync(join(dir, 'import.json'), JSON.stringify({...job, file: undefined}) + '\n');
+  writeFileSync(join(dir, 'import-progress.json'), JSON.stringify({step: 'Learning the video', pct: 6, at: Date.now()}) + '\n');
+  runFootage(job);
   return job;
+}
+
+export function resumeImport(project) {
+  const dir = join(root, 'projects', project);
+  const dest = join(dir, 'source.mp4');
+  if (!existsSync(dest) && !existsSync(join(dir, 'footage.mp4'))) throw new Error('That video file is missing.');
+  if (existsSync(join(dir, 'storyboard.json'))) {
+    prepareEdit(project);
+    const saved = readImport(project) || {};
+    const job = {project, title: saved.title || project, originalName: saved.originalName || '', state: 'ready', error: null, theme: saved.theme || 'modern', file: dest, step: 'Ready', pct: 100};
+    jobs.set(project, job);
+    writeFileSync(join(dir, 'import.json'), JSON.stringify({...job, file: undefined}) + '\n');
+    return job;
+  }
+  if (jobs.get(project)?.state === 'preparing') return jobs.get(project);
+  const saved = readImport(project) || {};
+  const job = {project, title: saved.title || project, originalName: saved.originalName || '', state: 'preparing', error: null, theme: saved.theme || 'modern', file: existsSync(dest) ? dest : join(dir, 'footage.mp4'), step: 'Learning the video', pct: 8};
+  jobs.set(project, job);
+  writeFileSync(join(dir, 'import.json'), JSON.stringify({...job, file: undefined}) + '\n');
+  runFootage(job);
+  return job;
+}
+
+/** After a restart, finish or resume any import that was left on Preparing. */
+export function resumeIncompleteImports(rootDir = root) {
+  const dir = join(rootDir, 'projects');
+  if (!existsSync(dir)) return;
+  for (const name of readdirSync(dir)) {
+    if (!/^[a-z0-9-]+$/.test(name)) continue;
+    const saved = readImport(name, rootDir);
+    if (!saved || saved.state !== 'preparing') continue;
+    try { resumeImport(name); } catch (error) { console.error('resume import', name, error.message); }
+  }
 }
 
 /** An imported clip can be cut on the timeline. Trimming needs edit/clean.mp4, words and a one-piece edit list. */

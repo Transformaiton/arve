@@ -41,12 +41,13 @@ import {readStoryboard, readProjectJson} from '../pipeline/check.mjs';
 import {sectionsOf} from '../pipeline/sections.js';
 import {approvalStatus, approve} from '../pipeline/approve.mjs'; // sign-off before a render
 import {readSettingsSafe} from '../pipeline/settings.mjs';
-import {browserBinary, themeFile} from '../pipeline/tools.mjs';
+import {browserBinary, themeFile, effectsPython} from '../pipeline/tools.mjs';
+import {fillProjectFootage} from '../pipeline/fill-footage.mjs';
 import {renderBusy} from '../pipeline/lock.mjs';
 import {brandHtml} from '../arve/server/brand-html.mjs';      // ARVE: product shell injected into every page
 import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve/* (chat, settings, updates metadata)
 import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, or a note the open agent applies
-import {beginImport, importJob, listFinished, looseVideos, prepareEdit, setTheme} from '../pipeline/import-video.mjs';
+import {beginImport, deleteProject, importStatus, listFinished, looseVideos, prepareEdit, resumeIncompleteImports, setTheme} from '../pipeline/import-video.mjs';
 import {publicEngines, readEngines} from '../arve/engines/user-keys.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -78,37 +79,24 @@ function versions(project) {
 }
 /** Small stills of a video at the given moments, made once with FFmpeg and kept in projects/<name>/thumbnails/ until the video changes. */
 async function thumbnails(project, file, times) {
-  if (!VIDEO.test(file || '')) throw Error('"file" must be cut.mp4 or cut-v<n>.mp4.');
+  const preview = file === 'footage.mp4' || file === 'source.mp4';
+  if (!preview && !VIDEO.test(file || '')) throw Error('"file" must be cut.mp4 or cut-v<n>.mp4.');
   if (!Array.isArray(times) || times.length > 240 || times.some(t => typeof t !== 'number' || !(t >= 0 && t < 36000))) throw Error('"times" must be a list of up to 240 moments in seconds.');
-  const video = join(root, 'projects', project, 'out', file);
-  if (!existsSync(video)) throw Error(`No projects/${project}/out/${file} yet.`);
+  if (preview) fillProjectFootage(project);
+  const video = preview ? join(root, 'projects', project, file) : join(root, 'projects', project, 'out', file);
+  if (!existsSync(video)) throw Error(`No projects/${project}/${preview ? file : 'out/' + file} yet.`);
   const made = statSync(video).mtimeMs, dir = join(root, 'projects', project, 'thumbnails'), base = file.replace(/\.mp4$/, '');
   mkdirSync(dir, {recursive: true});
-  const jobs = [...new Set(times.map(t => Math.round(t * 100)))].map(n => ({t: n / 100, name: `${base}-${String(n).padStart(6, '0')}.jpg`}));
+  const jobs = [...new Set(times.map(t => Math.round(t * 100)))].map(n => ({t: n / 100, name: `fill3-${base}-${String(n).padStart(6, '0')}.jpg`}));
   const one = job => new Promise(done => {
     const target = join(dir, job.name), result = error => done({t: job.t, url: error ? null : `/projects/${project}/thumbnails/${job.name}?v=${Math.round(made)}`});
     try { if (statSync(target).mtimeMs >= made) return result(); } catch {}
     const tmp = join(dir, `.${job.name}.${process.pid}.jpg`);          // dotfiles are never served, so a half-written still is never shown
     execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(job.t), '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', '-q:v', '4', tmp], {timeout: 20000, windowsHide: true}, error => {
       if (error) return result(error);
-      const fill = `from PIL import Image
-im = Image.open(${JSON.stringify(tmp)}).convert('RGB')
-w, h = im.size
-def blank(y):
-    px = [im.getpixel((x, y)) for x in range(0, w, 4)]
-    return sum(1 for r, g, b in px if (r + g + b) / 3 > 210) > len(px) * 0.72
-rows = [y for y in range(h) if not blank(y)]
-if rows and rows[-1] - rows[0] < h * 0.72:
-    im = im.crop((0, rows[0], w, rows[-1] + 1))
-w, h = im.size
-target_h = int(w * 16 / 9)
-if h < target_h:
-    target_w = max(1, int(h * 9 / 16)); left = max(0, (w - target_w) // 2); im = im.crop((left, 0, left + target_w, h))
-else:
-    top = max(0, (h - target_h) // 2); im = im.crop((0, top, w, top + target_h))
-im.resize((216, 384)).save(${JSON.stringify(tmp)}, quality=86)
-`;
-      execFile('python3', ['-c', fill], {timeout: 15000, windowsHide: true}, () => {
+      let py = 'python3';
+      try { py = effectsPython(); } catch { /* system python if the effects env is missing */ }
+      execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'cropjpg', tmp, tmp], {timeout: 15000, windowsHide: true}, () => {
         try { renameSync(tmp, target); result(); } catch (failed) { result(failed); }
       });
     });
@@ -383,37 +371,24 @@ function sendStill(res, video, target, at) {
   const grab = seconds => execFile('ffmpeg', ['-v', 'error', '-y', '-ss', String(seconds), '-i', video, '-frames:v', '1', '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640', '-q:v', '4', tmp], {timeout: 20000, windowsHide: true}, error => {
     if (error && seconds > 0.2) return grab(0.2);
     if (error) { sendJson(res, 500, {error: 'Could not make a thumbnail.'}); return; }
-    const fill = `from PIL import Image
-im = Image.open(${JSON.stringify(tmp)}).convert('RGB')
-w, h = im.size
-def blank(y):
-    px = [im.getpixel((x, y)) for x in range(0, w, 4)]
-    light = sum(1 for r, g, b in px if (r + g + b) / 3 > 210)
-    return light > len(px) * 0.72
-rows = [y for y in range(h) if not blank(y)]
-if rows and rows[-1] - rows[0] < h * 0.72:
-    im = im.crop((0, rows[0], w, rows[-1] + 1))
-w, h = im.size
-target_h = int(w * 16 / 9)
-if h < target_h:
-    target_w = int(h * 9 / 16)
-    left = max(0, (w - target_w) // 2)
-    im = im.crop((left, 0, left + target_w, h))
-else:
-    top = max(0, (h - target_h) // 2)
-    im = im.crop((0, top, w, top + target_h))
-im.resize((360, 640)).save(${JSON.stringify(tmp)}, quality=86)
-`;
-    execFile('python3', ['-c', fill], {timeout: 15000, windowsHide: true}, () => {
+    let py = 'python3';
+    try { py = effectsPython(); } catch { /* system python if the effects env is missing */ }
+    execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'cropjpg', tmp, tmp], {timeout: 15000, windowsHide: true}, () => {
       try { renameSync(tmp, target); send(); } catch { sendJson(res, 500, {error: 'Could not save the thumbnail.'}); }
     });
   });
   grab(Math.max(0, at));
 }
 
-let pieceQueue = Promise.resolve();
+let pieceRunning = 0;
+const pieceWait = [];
 function sendPieceThumb(req, res, theme, piece) {
   if (!/^[a-z0-9-]+$/.test(theme) || !/^[a-z0-9/_-]+$/.test(piece)) return sendJson(res, 400, {error: 'Unknown piece.'});
+  const [category, id] = piece.split('/');
+  const local = join(root, 'library', 'themes', theme, category || '', 'pieces', `${id || ''}.js`);
+  const shared = join(root, 'library', '_shared', 'common', category || '', 'pieces', `${id || ''}.js`);
+  const signature = join(root, 'library', '_shared', 'signature', 'pieces', `${id || piece}.js`);
+  if (!existsSync(themeFile(local)) && !existsSync(shared) && !existsSync(signature) && piece !== 'overlays/source-clip') return sendJson(res, 404, {error: 'No such piece.'});
   const target = join(root, '.cache', 'piece-thumbs', theme, piece.replaceAll('/', '-') + '.png');
   const send = () => {
     res.writeHead(200, {'content-type': 'image/png', 'cache-control': 'public, max-age=86400'});
@@ -423,17 +398,197 @@ function sendPieceThumb(req, res, theme, piece) {
   const run = () => new Promise(done => {
     if (existsSync(target) && statSync(target).size > 1000) { send(); done(); return; }
     let bin;
-    try { bin = browserBinary(); } catch (error) { sendJson(res, 503, {error: error.message}); done(); return; }
+    try { bin = browserBinary(); } catch {
+      try { bin = '/usr/bin/google-chrome'; } catch { /* fall through */ }
+      if (!existsSync(bin)) { sendJson(res, 503, {error: 'The headless browser is not installed. Run:  npm run setup'}); done(); return; }
+    }
     mkdirSync(dirname(target), {recursive: true});
     const port = req.socket.localPort;
     const page = `http://127.0.0.1:${port}/library/_shared/stage.html?theme=${encodeURIComponent(theme)}&piece=${encodeURIComponent(piece)}&t=0.8`;
-    execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${target}`, '--window-size=270,480', '--virtual-time-budget=2500', page], {timeout: 20000, windowsHide: true}, error => {
+    execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${target}`, '--window-size=270,480', '--virtual-time-budget=1800', page], {timeout: 12000, windowsHide: true}, error => {
       if (error || !existsSync(target)) sendJson(res, 500, {error: 'Could not draw that preview.'});
       else send();
       done();
     });
   });
-  pieceQueue = pieceQueue.then(run, run);
+  const start = () => {
+    pieceRunning++;
+    run().finally(() => {
+      pieceRunning--;
+      const next = pieceWait.shift();
+      if (next) next();
+    });
+  };
+  if (pieceRunning < 3) start();
+  else pieceWait.push(start);
+}
+
+const STYLE_GRADE = {
+  modern: 'eq=contrast=1.28:saturation=0.78:gamma=0.92,colorbalance=rs=-0.05:bs=0.08',
+  minimal: 'eq=contrast=0.72:saturation=0.22:brightness=0.1:gamma=1.12',
+  gta6: 'eq=contrast=1.38:saturation=1.9:gamma=1.1,hue=h=16,colorbalance=rs=0.22:gs=-0.04:bs=-0.1',
+  editorial: 'eq=contrast=1.06:saturation=0.38:gamma=1.14,colorbalance=rs=0.1:gs=0.05:bs=-0.08',
+  glass: 'eq=contrast=1.08:saturation=1.18:brightness=0.1,colorbalance=rs=-0.08:bs=0.18',
+  fashion: 'eq=contrast=1.34:saturation=0.62:gamma=0.9',
+  futuristic: 'eq=contrast=1.32:saturation=1.45,hue=h=-24,colorbalance=bs=0.24:rs=-0.12',
+  comic: 'eq=contrast=1.55:saturation=1.75',
+  lifestyle: 'eq=contrast=0.94:saturation=1.08:brightness=0.08,colorbalance=gs=0.1:rs=0.05',
+  historical: 'hue=s=0,eq=contrast=1.18:gamma=1.12',
+  grunge: 'eq=contrast=1.45:saturation=0.38:brightness=-0.08',
+  horror: 'eq=contrast=1.5:saturation=0.12:brightness=-0.18:gamma=0.82,vignette=PI/3.2,colorbalance=bs=0.1:rs=-0.06',
+  'lines-of-light': 'eq=contrast=1.28:saturation=1.25,hue=h=28,colorbalance=bs=0.12:rs=0.1',
+  psychedelic: 'eq=contrast=1.28:saturation=1.95,hue=h=48',
+  chalkboard: 'eq=contrast=1.08:saturation=0.42,colorbalance=gs=0.16:rs=-0.1:bs=-0.06',
+};
+
+function hexColor(value, fallback) {
+  return '0x' + String(value || fallback).replace('#', '');
+}
+
+function drawLabel(font, text, x, y, size, color) {
+  const face = font ? `fontfile=${font}:` : '';
+  return `drawtext=${face}text='${text}':x=${x}:y=${y}:fontsize=${size}:fontcolor=${color}`;
+}
+
+function styleLookFilters(theme, look, title, font) {
+  const ink = hexColor(look.ink, '#f5f5f2');
+  const accent = hexColor(look.accent, '#ff5a1f');
+  const surface = hexColor(look.surface, '#111111');
+  const label = String(title).replace(/[:\\']/g, '').slice(0, 16);
+  const light = ['editorial', 'lifestyle', 'comic', 'gta6', 'grunge', 'historical', 'glass'].includes(theme);
+  const grade = STYLE_GRADE[theme] || 'eq=contrast=1.08:saturation=1.05';
+  if (theme === 'editorial') {
+    return [
+      grade,
+      `drawbox=y=0:h=92:color=${surface}@0.94:t=fill`,
+      `drawbox=y=90:h=4:color=${accent}:t=fill`,
+      drawLabel(font, label, 18, 28, 36, ink),
+      `drawbox=y=548:h=92:color=${surface}@0.94:t=fill`,
+      drawLabel(font, 'MAGAZINE', 18, 572, 22, accent),
+    ];
+  }
+  if (theme === 'minimal') {
+    return [
+      grade,
+      `drawbox=x=28:y=36:w=72:h=3:color=${accent}:t=fill`,
+      drawLabel(font, label, 28, 52, 28, 'white'),
+      `drawbox=x=28:y=560:w=304:h=2:color=white@0.55:t=fill`,
+    ];
+  }
+  if (theme === 'horror') {
+    return [
+      grade,
+      'drawbox=y=0:h=78:color=black@0.55:t=fill',
+      drawLabel(font, label.toUpperCase(), 18, 24, 40, accent),
+      `drawbox=x=24:y=548:w=312:h=8:color=${accent}:t=fill`,
+    ];
+  }
+  if (theme === 'gta6') {
+    return [
+      grade,
+      `drawbox=y=0:h=80:color=${surface}@0.88:t=fill`,
+      drawLabel(font, label, 16, 22, 38, ink),
+      `drawbox=x=18:y=538:w=324:h=62:color=${accent}:t=fill`,
+      drawLabel(font, 'SUNSET', 36, 552, 30, 'white'),
+    ];
+  }
+  return [
+    grade,
+    `drawbox=y=0:h=78:color=${light ? surface : 'black'}@0.72:t=fill`,
+    drawLabel(font, label, 18, 22, 34, light ? ink : 'white'),
+    `drawbox=x=24:y=540:w=312:h=56:color=${accent}:t=fill`,
+    drawLabel(font, label, 40, 552, 28, light ? ink : 'white'),
+  ];
+}
+
+function styleFont(themeDir, family) {
+  const dirs = [join(themeDir, 'fonts', 'files')];
+  try {
+    const parent = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')).extends;
+    if (parent) dirs.push(join(root, 'library', 'themes', parent, 'fonts', 'files'));
+  } catch { /* no parent */ }
+  const needle = String(family || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 6);
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue;
+    const files = readdirSync(dir).filter(name => /\.(ttf|otf)$/i.test(name));
+    const hit = files.find(name => name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(needle)) || files[0];
+    if (hit) return join(dir, hit);
+  }
+  return null;
+}
+
+function effectClip(theme, id) {
+  const dirs = [theme];
+  try {
+    const parent = JSON.parse(readFileSync(join(root, 'library', 'themes', theme, 'theme.json'), 'utf8')).extends;
+    if (parent) dirs.push(parent);
+  } catch { /* no parent */ }
+  for (const name of dirs) {
+    const folder = join(root, 'library', 'themes', name, 'effects');
+    try {
+      const item = JSON.parse(readFileSync(join(folder, 'catalog.json'), 'utf8')).items?.find(entry => entry.id === id);
+      if (item?.src) {
+        const file = resolve(folder, item.src);
+        if (file.startsWith(root + sep) && existsSync(file)) return file;
+      }
+    } catch { /* no catalog */ }
+    const local = join(folder, 'clips', `${id}.mp4`);
+    if (existsSync(local)) return local;
+  }
+  for (const file of [
+    join(root, 'library', '_shared', 'lighting', 'clips', `${id}.mp4`),
+    join(root, 'library', '_shared', 'lighting', 'clips', `light_${id}.mp4`),
+    join(root, 'library', 'themes', 'lifestyle', 'effects', 'clips', `${id}.mp4`),
+  ]) if (existsSync(file)) return file;
+  return null;
+}
+
+function sendEffectThumb(res, theme, id) {
+  if (!/^[a-z0-9-]+$/.test(theme) || !/^[a-z0-9_-]+$/.test(id)) return sendJson(res, 400, {error: 'Unknown effect.'});
+  const clip = effectClip(theme, id)
+    || join(root, 'library', 'themes', theme, 'effects', 'clips', 'editorial_grade.mp4')
+    || join(root, 'examples', 'talking-head', 'footage.mp4');
+  if (!existsSync(clip)) return sendJson(res, 404, {error: 'No preview for that effect.'});
+  const target = join(root, '.cache', 'effect-thumbs', `${theme}-${id}.jpg`);
+  return sendStill(res, clip, target, 0.4);
+}
+
+function sendStyleThumb(req, res, theme, project) {
+  if (!/^[a-z0-9-]+$/.test(theme)) return sendJson(res, 400, {error: 'Unknown style.'});
+  const themeDir = join(root, 'library', 'themes', theme);
+  if (!existsSync(join(themeDir, 'theme.json'))) return sendJson(res, 404, {error: 'No such style.'});
+  if (project && /^[a-z0-9-]+$/.test(project)) { try { fillProjectFootage(project); } catch { /* crop the still if the clip is still letterboxed */ } }
+  const video = project && /^[a-z0-9-]+$/.test(project)
+    ? ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file))
+    : join(root, 'examples', 'talking-head', 'footage.mp4');
+  if (!video || !existsSync(video)) return sendJson(res, 404, {error: 'No picture for that style yet.'});
+  const stamp = `look4-${theme}-${project || 'sample'}-${Math.round(statSync(video).mtimeMs)}.jpg`;
+  const target = join(root, '.cache', 'style-thumbs', stamp);
+  const send = () => {
+    res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'no-store'});
+    createReadStream(target).pipe(res);
+  };
+  if (existsSync(target) && statSync(target).size > 1000) return send();
+  mkdirSync(dirname(target), {recursive: true});
+  const frame = `${target}.frame.jpg`;
+  const filled = `${target}.fill.jpg`;
+  execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '3', '-i', video, '-frames:v', '1', frame], {timeout: 15000, windowsHide: true}, error => {
+    if (error || !existsSync(frame)) return sendJson(res, 500, {error: 'Could not grab a frame for that style.'});
+    let py = 'python3';
+    try { py = effectsPython(); } catch { /* crop with whatever python can run */ }
+    execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'cropjpg', frame, filled], {timeout: 15000, windowsHide: true}, cropFail => {
+      if (cropFail || !existsSync(filled)) return sendJson(res, 500, {error: 'Could not fill that style sample.'});
+      let look = {}, title = theme;
+      try { const meta = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')); look = meta.look || {}; title = meta.title || theme; } catch { /* defaults */ }
+      const font = styleFont(themeDir, look.head);
+      const vf = styleLookFilters(theme, look, title, font).join(',');
+      execFile('ffmpeg', ['-v', 'error', '-y', '-i', filled, '-vf', vf, '-q:v', '4', target], {timeout: 15000, windowsHide: true}, fail => {
+        try { rmSync(frame, {force: true}); rmSync(filled, {force: true}); } catch { /* temp frames */ }
+        if (fail || !existsSync(target)) return sendJson(res, 500, {error: 'Could not draw that style sample.'});
+        send();
+      });
+    });
+  });
 }
 
 function api(req, res, path) {
@@ -442,21 +597,16 @@ function api(req, res, path) {
     const dir = join(root, 'projects');
     const names = existsSync(dir) ? readdirSync(dir).filter(n => /^[a-z0-9-]+$/.test(n)) : [];
     const videos = names.map(name => {
-      let title = name, state = 'imported', theme = null;
+      let title = name, theme = null;
       try {
         const story = JSON.parse(readFileSync(join(dir, name, 'storyboard.json'), 'utf8'));
-        title = story.title || name; theme = story.theme || null; state = 'ready';
+        title = story.title || name; theme = story.theme || null;
       } catch { /* still preparing */ }
-      const job = importJob(name);
-      if (job) state = job.state;
-      try {
-        const saved = JSON.parse(readFileSync(join(dir, name, 'import.json'), 'utf8'));
-        if (!job && saved.state) state = saved.state;
-        if (saved.error) title = saved.title || title;
-      } catch { /* no import record */ }
+      const status = importStatus(name);
+      if (status.title) title = status.title;
+      if (status.state === 'ready') { prepareEdit(name); try { fillProjectFootage(name); } catch { /* keep the original frame if fill fails */ } }
       const source = join(dir, name, 'footage.mp4');
-      if (state === 'ready') prepareEdit(name);
-      return {name, title, state, theme, error: job?.error || null, thumb: `/api/library-thumb?project=${name}&at=3`, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json'))};
+      return {name, title, state: status.state, theme, error: status.error, step: status.step, pct: status.pct, thumb: `/api/library-thumb?project=${name}&at=3`, hasFootage: existsSync(source) || existsSync(join(dir, name, 'storyboard.json'))};
     }).filter(video => existsSync(join(dir, video.name, 'source.mp4')) || existsSync(join(dir, video.name, 'storyboard.json')));
     const finished = listFinished().map(item => ({...item, thumb: `/api/finished-thumb?file=${encodeURIComponent(item.file)}`}));
     return sendJson(res, 200, {videos, finished});
@@ -464,13 +614,14 @@ function api(req, res, path) {
   if (req.method === 'GET' && path === '/api/library-thumb') {
     const url = new URL(req.url, 'http://localhost');
     const project = url.searchParams.get('project') || '';
-    const at = Number(url.searchParams.get('at') || 1);
+    const at = Number(url.searchParams.get('at') || 3);
     if (!/^[a-z0-9-]+$/.test(project)) return sendJson(res, 400, {error: 'Unknown video.'});
     const cut = join(root, 'projects', project, 'out', 'cut.mp4');
     const fromCut = url.searchParams.get('from') === 'cut' && existsSync(cut);
+    try { fillProjectFootage(project); } catch { /* the thumb can still crop the bars */ }
     const video = fromCut ? cut : ['footage.mp4', 'source.mp4'].map(name => join(root, 'projects', project, name)).find(file => existsSync(file));
     if (!video) return sendJson(res, 404, {error: 'No video yet.'});
-    const stamp = `${fromCut ? 'cut-' : ''}fill-${Math.round(at * 100)}.jpg`;
+    const stamp = `${fromCut ? 'cut-' : ''}fill4-${Math.round(at * 100)}.jpg`;
     return sendStill(res, video, join(root, 'projects', project, 'thumbnails', stamp), at);
   }
   if (req.method === 'GET' && path === '/api/finished-thumb') {
@@ -479,11 +630,19 @@ function api(req, res, path) {
     const video = resolve(root, file);
     if (!video.startsWith(root + sep) || !existsSync(video) || !/\.(mp4|mov|webm)$/i.test(video)) return sendJson(res, 404, {error: 'No video.'});
     const at = 3;
-    return sendStill(res, video, join(dirname(video), 'thumbnails', `${file.split('/').pop()}.fill3.jpg`), at);
+    return sendStill(res, video, join(dirname(video), 'thumbnails', `${file.split('/').pop()}.fill4.jpg`), at);
   }
   if (req.method === 'GET' && path === '/api/arve/piece-thumb') {
     const url = new URL(req.url, 'http://localhost');
     return sendPieceThumb(req, res, url.searchParams.get('theme') || '', url.searchParams.get('piece') || '');
+  }
+  if (req.method === 'GET' && path === '/api/arve/style-thumb') {
+    const url = new URL(req.url, 'http://localhost');
+    return sendStyleThumb(req, res, url.searchParams.get('theme') || '', url.searchParams.get('project') || '');
+  }
+  if (req.method === 'GET' && path === '/api/arve/effect-thumb') {
+    const url = new URL(req.url, 'http://localhost');
+    return sendEffectThumb(res, url.searchParams.get('theme') || '', url.searchParams.get('id') || '');
   }
   if (path === '/api/import' && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
@@ -507,10 +666,14 @@ function api(req, res, path) {
   const importing = /^\/api\/import\/([a-z0-9-]+)$/.exec(path);
   if (importing && req.method === 'GET') {
     const project = importing[1];
-    const job = importJob(project);
-    if (job) return sendJson(res, 200, job);
-    try { return sendJson(res, 200, JSON.parse(readFileSync(join(root, 'projects', project, 'import.json'), 'utf8'))); }
-    catch { return sendJson(res, 404, {error: 'No import with that name.'}); }
+    if (!existsSync(join(root, 'projects', project))) return sendJson(res, 404, {error: 'No import with that name.'});
+    return sendJson(res, 200, importStatus(project));
+  }
+  const libraryDelete = /^\/api\/library\/([a-z0-9-]+)$/.exec(path);
+  if (libraryDelete && req.method === 'DELETE') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    try { return sendJson(res, 200, deleteProject(libraryDelete[1])); }
+    catch (error) { return sendJson(res, 404, {error: error.message}); }
   }
   const overlayPath = /^\/api\/projects\/([a-z0-9-]+)\/overlay$/.exec(path);
   if (overlayPath && req.method === 'POST') {
@@ -584,9 +747,20 @@ function api(req, res, path) {
   const themePath = /^\/api\/projects\/([a-z0-9-]+)\/theme$/.exec(path);
   if (themePath && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
-    return body(req, res, 2000, ({theme} = {}) => {
+    return body(req, res, 2000, ({theme, scene, captions} = {}) => {
       if (!/^[a-z0-9-]+$/.test(theme || '')) return sendJson(res, 400, {error: 'Pick a style.'});
-      sendJson(res, 200, setTheme(themePath[1], theme));
+      const result = setTheme(themePath[1], theme);
+      const file = join(root, 'projects', themePath[1], 'storyboard.json');
+      const story = JSON.parse(readFileSync(file, 'utf8'));
+      story.styleChosen = true;
+      if (captions && /^[a-z0-9-]+$/.test(captions)) story.captions = captions;
+      if (scene) {
+        story.sections = (story.sections || []).map(item => item.id === scene ? {...item, theme} : item);
+        story.sceneThemes = {...(story.sceneThemes || {}), [scene]: theme};
+        result.scene = scene;
+      }
+      writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+      sendJson(res, 200, result);
     });
   }
   const renderPath = /^\/api\/projects\/([a-z0-9-]+)\/render$/.exec(path);
@@ -595,13 +769,8 @@ function api(req, res, path) {
     const project = renderPath[1];
     try { approve(project, 'import page'); }
     catch (error) { return sendJson(res, 400, {error: error.message}); }
-    const child = spawn(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', '1'], {cwd: root, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe']});
-    const log = join(root, 'projects', project, 'out', 'make.log');
-    mkdirSync(join(root, 'projects', project, 'out'), {recursive: true});
-    writeFileSync(log, '');
-    child.stdout.on('data', chunk => appendFileSync(log, chunk));
-    child.stderr.on('data', chunk => appendFileSync(log, chunk));
-    return sendJson(res, 202, {project, state: 'rendering'});
+    try { return sendJson(res, 202, {project, state: 'rendering', make: startMake(project, 1)}); }
+    catch (error) { return sendJson(res, 409, {error: error.message}); }
   }
   if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});
   if (path.startsWith('/api/arve')) return handleArveApi(req, res, path);      // ARVE: product API, kept out of the upstream routes
@@ -659,10 +828,19 @@ function api(req, res, path) {
   const review = /^\/api\/projects\/([a-z0-9-]+)\/(review|review\/marks|review\/marks\/(m\d+)|review\/marks\/(m\d+)\/apply|review\/shots|review\/undo|thumbnails)$/.exec(path);
   if (review) {
     const [, project, what, markId, applyId] = review, id = markId, write = req.method !== 'GET';
-    if (!existsSync(join(root, 'projects', project, 'storyboard.json'))) return sendJson(res, 404, {error: `No project "${project}"`});
+    if (!existsSync(join(root, 'projects', project, 'storyboard.json')) && !(what === 'review' && req.method === 'GET' && existsSync(join(root, 'projects', project)))) return sendJson(res, 404, {error: `No project "${project}"`});
     if (write && foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     try {
-      if (what === 'review' && req.method === 'GET') return sendJson(res, 200, {...readReview(root, project), versions: versions(project), jobs: readJobs(project), history: history(project)});
+      if (what === 'review' && req.method === 'GET') {
+        const preview = versions(project);
+        if (!preview.length) {
+          for (const file of ['footage.mp4', 'source.mp4']) {
+            const pathTo = join(root, 'projects', project, file);
+            if (existsSync(pathTo)) { preview.push({file, size: statSync(pathTo).size, modified: Math.round(statSync(pathTo).mtimeMs), preview: true}); break; }
+          }
+        }
+        return sendJson(res, 200, {...readReview(root, project), versions: preview, jobs: readJobs(project), history: history(project), import: importStatus(project)});
+      }
       if (applyId && req.method === 'POST') return replyEditor(res, () => startSegmentApply(project, applyId));
       if (what === 'review/undo' && req.method === 'POST') return body(req, res, 1000, ({id: entry}) => { try { sendJson(res, 202, startUndo(project, entry)); } catch (error) { sendJson(res, 409, {error: error.message}); } });
       // A section Claude is changing is locked: no new notes there, no edits to its notes' words or range, no deletes
@@ -790,6 +968,7 @@ function handle(req, res) {
 export function start(port = 4600) {
   try { const linked = linkProjectsDir(); if (linked.warning) console.log(linked.warning); } catch (error) { console.error(error.message); }
   watchLibrary();
+  resumeIncompleteImports();
   for (const file of looseVideos()) { try { beginImport(file, file.split(/[/\\]/).pop(), 'modern', {consume: true}); } catch (error) { console.error(error.message); } }
   return new Promise((ok, bad) => {
     // one bad request (a broken settings file, an unreadable project) answers 500; it never stops the server

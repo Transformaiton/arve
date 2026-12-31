@@ -1,4 +1,4 @@
-# Install git, Git LFS, Node 22+, ffmpeg, and uv on Windows. No prompts.
+# Install git, Git LFS, Node 22+, ffmpeg, uv, and yt-dlp on Windows. No prompts.
 #   powershell -ExecutionPolicy Bypass -File scripts/install-prereqs.ps1
 #   powershell -ExecutionPolicy Bypass -File scripts/install-prereqs.ps1 -Check
 param([switch]$Check)
@@ -24,6 +24,7 @@ if ($Check) {
   if (NodeOk) { Line $true 'node' (& node --version) } else { Line $false 'node' 'need 22 or newer' }
   if (Have 'ffmpeg') { Line $true 'ffmpeg' ((& ffmpeg -version) | Select-Object -First 1) } else { Line $false 'ffmpeg' 'not on PATH' }
   if (Have 'uv') { Line $true 'uv' ((& uv --version) | Select-Object -First 1) } else { Line $false 'uv' 'not on PATH' }
+  if (Have 'yt-dlp') { Line $true 'yt-dlp' ((& yt-dlp --version) | Select-Object -First 1) } else { Line $false 'yt-dlp' 'not on PATH' }
   if ($failed) { exit 1 } else { exit 0 }
 }
 
@@ -45,6 +46,7 @@ if (-not (Have 'git')) { WingetInstall 'Git.Git' }
 if (-not (Have 'git-lfs')) { WingetInstall 'GitHub.GitLFS' }
 if (-not (NodeOk)) { WingetInstall 'OpenJS.NodeJS.22' }
 if (-not (Have 'ffmpeg')) { WingetInstall 'Gyan.FFmpeg' }
+if (-not (Have 'yt-dlp')) { WingetInstall 'yt-dlp.yt-dlp' }
 if (-not (Have 'uv')) {
   WingetInstall 'astral-sh.uv'
   if (-not (Have 'uv')) {
@@ -62,4 +64,5 @@ if (Have 'git-lfs') { Line $true 'git-lfs' ((& git lfs version) | Select-Object 
 if (NodeOk) { Line $true 'node' (& node --version) } else { Line $false 'node' 'still not Node 22. Open a new terminal and run this script again.' }
 if (Have 'ffmpeg') { Line $true 'ffmpeg' ((& ffmpeg -version) | Select-Object -First 1) } else { Line $false 'ffmpeg' 'still not on PATH' }
 if (Have 'uv') { Line $true 'uv' ((& uv --version) | Select-Object -First 1) } else { Line $false 'uv' 'still not on PATH' }
+if (Have 'yt-dlp') { Line $true 'yt-dlp' ((& yt-dlp --version) | Select-Object -First 1) } else { Line $false 'yt-dlp' 'still not on PATH' }
 if ($failed) { exit 1 } else { exit 0 }

@@ -13,7 +13,7 @@ The folder the user has open is the destination. Do not clone to `~/ARVE` or `%U
 
 ## One yes, then install everything
 
-Ask once: "I'll install git, Git LFS, Node 22, ffmpeg, and uv if any are missing, then download about 2 GB of editing tools. OK?" After they say yes, do not ask again. Do not ask them to install Claude, Codex, or Grok.
+Ask once: "I'll install git, Git LFS, Node 22, ffmpeg, uv, and yt-dlp if any are missing, then download about 2 GB of editing tools. OK?" After they say yes, do not ask again. Do not ask them to install Claude, Codex, or Grok.
 
 - Windows: `powershell -ExecutionPolicy Bypass -File scripts/install-prereqs.ps1`
 - macOS and Linux: `bash scripts/install-prereqs.sh`

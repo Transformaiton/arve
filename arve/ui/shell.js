@@ -215,6 +215,7 @@ async function uploadFile(file) {
   if (!response.ok) throw new Error(body.error || 'Could not import that video.');
   if (status) status.textContent = `${file.name} is in your library.`;
   state.pendingVideo = body.project;
+  return body;
 }
 
 async function onPickedFile(event) {
@@ -411,8 +412,9 @@ function openChat(seed) {
     : 'Chat is available. Connect an editing assistant in Settings to change files.';
   openLayer('arve-layer', h('aside', {class: 'arve-drawer', id: 'arve-chat'},
     h('header', {}, h('img', {alt: '', src: '/arve/branding/icon-64.png'}),
-      h('div', {}, h('b', {}, 'Alo'), h('span', {}, note)),
+      h('div', {class: 'arve-chat-id'}, h('b', {}, 'Alo'), h('span', {}, note)),
       h('span', {class: 'arve-grow'}),
+      h('a', {class: 'arve-home', href: '/dashboard/', onclick: closeLayer}, 'Home'),
       h('button', {class: 'arve-x', type: 'button', onclick: closeLayer, 'aria-label': 'Close'}, '×')),
     h('div', {class: 'arve-actions'},
       h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => {
@@ -421,7 +423,7 @@ function openChat(seed) {
           if (!file) return;
           state.chat.push({role: 'assistant', content: `Importing ${file.name}…`});
           renderChat();
-          try { await uploadFile(file); state.chat.push({role: 'assistant', content: 'It is in your library on the home page.'}); }
+          try { const job = await uploadFile(file); state.chat.push({role: 'assistant', content: 'Opening the timeline…'}); if (job?.project) location.href = `/pipeline/review/?project=${encodeURIComponent(job.project)}`; }
           catch (error) { state.chat.push({role: 'assistant', content: error.message}); }
           renderChat();
         }});

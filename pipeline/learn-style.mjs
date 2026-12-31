@@ -3,6 +3,7 @@ import {spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {root} from './tools.mjs';
+import {ytDlpBin} from './yt-dlp.mjs';
 
 const hidden = {windowsHide: true, encoding: 'utf8'};
 
@@ -14,13 +15,14 @@ export function learnStyle({url, name, rootDir = root}) {
   const id = slug(name);
   if (!id) throw new Error('Name the style first.');
   if (!/^https?:\/\//i.test(url || '')) throw new Error('Paste a full link, starting with https://');
-  if (spawnSync(process.platform === 'win32' ? 'where' : 'which', ['yt-dlp'], hidden).status !== 0) {
-    throw new Error('yt-dlp is not installed, so Alo cannot download that reel yet. Install yt-dlp and try again.');
+  const bin = ytDlpBin();
+  if (!bin) {
+    throw new Error('yt-dlp is not installed, so Alo cannot download that reel yet. Run npm run setup and try again.');
   }
   const dir = join(rootDir, 'style', 'learned', id);
   mkdirSync(dir, {recursive: true});
   const video = join(dir, 'source.mp4');
-  const downloaded = spawnSync('yt-dlp', ['-f', 'mp4/best', '--no-playlist', '-o', video, url], {cwd: rootDir, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 22});
+  const downloaded = spawnSync(bin, ['-f', 'mp4/best', '--no-playlist', '-o', video, url], {cwd: rootDir, windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 22});
   if (downloaded.status !== 0 || !existsSync(video)) {
     const detail = (downloaded.stderr || downloaded.stdout || 'yt-dlp failed').trim().split('\n').slice(-8).join('\n');
     throw new Error(detail);

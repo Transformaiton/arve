@@ -27,7 +27,13 @@ while True:
             found_any += 1; seen_at = index / fps
         if smooth: track.append([round(index / fps, 3), *[round(v, 4) for v in smooth], round(index / fps - seen_at, 2)])
     index += 1
-if not track: sys.exit('No face found in this video.')
+if not track:
+    # A product clip or a graphic with no speaker still has to open in the editor.
+    duration = round(index / fps, 3) if fps else 0
+    json.dump({'duration': duration, 'fps': fps, 'width': width, 'height': height, 'track': [],
+               'bounds': {'x': 0.28, 'y': 0.18, 'w': 0.44, 'h': 0.36}, 'missing': True}, open(output, 'w'))
+    print('No face found; using a default centre box so the clip can still open.')
+    sys.exit(0)
 x0, y0 = min(s[1] for s in track), min(s[2] for s in track)
 x1, y1 = max(s[1] + s[3] for s in track), max(s[2] + s[4] for s in track)
 json.dump({'duration': round(index / fps, 3), 'fps': fps, 'width': width, 'height': height, 'track': track,
