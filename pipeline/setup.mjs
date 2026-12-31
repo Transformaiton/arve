@@ -18,6 +18,7 @@ import {join} from 'node:path';
 import {root, tools, paths, voiceModelFiles, findFile, browserName} from './tools.mjs';
 import {ytDlpBin} from './yt-dlp.mjs';
 import {writeSetupStamp} from './projects-dir.mjs';
+import {createDesktopShortcut, shortcutMessage} from './desktop-shortcut.mjs';
 
 const WIN = process.platform === 'win32';
 // Windows on ARM: OpenCV, the speech tools and the voice runtime publish no ARM builds for Windows, so the environments
@@ -139,5 +140,8 @@ try {
   }
   console.log(`✓ headless browser`);
   writeSetupStamp();
-  console.log('\nSetup complete. Next: npm run dashboard, then ask your agent for a video (docs/REFERENCE.md has two walkthroughs).');
+  const shortcut = createDesktopShortcut();
+  console.log(`✓ desktop shortcut: ${shortcut.path}`);
+  console.log('\nSetup complete. ' + shortcutMessage(shortcut));
+  console.log('Ask your agent for a video whenever you are ready.');
 } catch (error) { console.error('Setup failed: ' + error.message); process.exitCode = 1; }

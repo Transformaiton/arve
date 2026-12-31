@@ -52,13 +52,15 @@ Grok will ask once if it may install git, Git LFS, Node, ffmpeg, uv, and yt-dlp,
 
 ## What happens next
 
-Setup usually takes several minutes. The first download is about 2 GB. A checklist prints at the end. Every line should say PASS. Grok gives you a link that opens the editor in your browser.
+Setup usually takes several minutes. The first download is about 2 GB. A checklist prints at the end. Every line should say PASS. Grok gives you a link that opens the editor in your browser. An **ARVE** shortcut is also placed on your desktop.
 
 Your videos are saved in `Videos\ARVE` on Windows, or `Videos/ARVE` on a Mac. Grok creates that folder.
 
 ## Open the editor later
 
-Open the same folder in Grok and say:
+Double-click the **ARVE** shortcut on your desktop. It starts the editor if it is not already running and opens it in your browser.
+
+You can also open the same folder in Grok and say:
 
 ```text
 open my dashboard

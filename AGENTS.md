@@ -38,7 +38,7 @@ Use `codex` in Codex and `grok` in Grok. If you omit `--agent`, the script reads
 
 Videos go in `~/Videos/ARVE` (on Windows, `%USERPROFILE%\Videos\ARVE`) unless they already named a folder. Create it and run `node pipeline/projects-dir.mjs --set "<that path>"`. Tell them the path. Do not ask a second question.
 
-`npm run link` prints the editor address. Open it and give them that address. Say they can ask for a video, and that later they say "update ARVE" or press **Update to latest**.
+`npm run link` prints the editor address. Open it and give them that address. Say they can ask for a video, and that later they say "update ARVE" or press **Update to latest**. Setup and update put an **ARVE** shortcut on the desktop; tell them it is there and that they open ARVE by double-clicking it.
 
 ## Notes the editor queues
 
@@ -70,7 +70,7 @@ file; agents other than Claude Code should open it directly). Read it before mak
 The user may not know what a terminal, Homebrew, npm or Node is. Never ask them to type a command; do it for them
 and explain in one plain sentence what you are installing and why.
 
-**"Set me up"** (or "set up ARVE in this folder"): follow "Clone into the current folder" at the top of this file. Ask once for consent to install missing tools, then run the prereq script, `npm install`, `npm run setup`, and `npm run doctor`. Record the agent with `node pipeline/agent.mjs --record`. Do not ask them to install a second AI tool. If Windows reports that Smart App Control blocked a Python component, pause and tell them which file was blocked if known. Keep Smart App Control and Defender enabled and leave their exclusions unchanged. Do not guess their name or handle. Finish with the link from `npm run link` and one line: "Ask me for a video whenever you're ready."
+**"Set me up"** (or "set up ARVE in this folder"): follow "Clone into the current folder" at the top of this file. Ask once for consent to install missing tools, then run the prereq script, `npm install`, `npm run setup`, and `npm run doctor`. Record the agent with `node pipeline/agent.mjs --record`. Do not ask them to install a second AI tool. If Windows reports that Smart App Control blocked a Python component, pause and tell them which file was blocked if known. Keep Smart App Control and Defender enabled and leave their exclusions unchanged. Do not guess their name or handle. Finish with the link from `npm run link`, tell them the ARVE shortcut is on the desktop and that they open ARVE by double-clicking it, and one line: "Ask me for a video whenever you're ready."
 
 **"Open my dashboard"**: `npm run link` starts the dashboard if it is not running and prints its address; open that
 (`open <url>` on macOS) and give the link.

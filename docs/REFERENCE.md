@@ -528,8 +528,9 @@ Under the hood:
 ## Running it
 
 ```sh
-npm run setup            # once: installs the pipeline's tools into .tools/ (about 1.5 GB)
-npm run dashboard        # http://localhost:4600/dashboard/ ,  /pipeline/draft/  and  /pipeline/review/
+npm run setup            # once: installs the pipeline's tools into .tools/ (about 1.5 GB) and puts ARVE on the desktop
+npm run dashboard        # the editor; `npm run link` prints the address (usually port 4600, or the next free port)
+npm run shortcut         # create or refresh the ARVE desktop shortcut
 ```
 
 Needs Node 22+, FFmpeg and `uv`. There is no `npm install`. The dashboard and rough drafts work
