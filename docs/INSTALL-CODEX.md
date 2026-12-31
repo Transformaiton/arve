@@ -50,13 +50,15 @@ Codex will ask once if it may install git, Git LFS, Node, ffmpeg, uv, and yt-dlp
 
 ## What happens next
 
-Setup usually takes several minutes. The download is about 2 GB the first time. When it finishes, Codex shows a checklist. Every line should say PASS. It also gives you a link that opens the editor in your browser.
+Setup usually takes several minutes. The download is about 2 GB the first time. When it finishes, Codex shows a checklist. Every line should say PASS. It also gives you a link that opens the editor in your browser. An **ARVE** shortcut is also placed on your desktop.
 
 Your videos are saved in a folder called `ARVE` inside your Videos folder (`Videos\ARVE` on Windows, `Movies` is not used). Codex creates that folder.
 
 ## Open the editor later
 
-Open the same Codex project and the same Desktop/ARVE folder. Say:
+Double-click the **ARVE** shortcut on your desktop. It starts the editor if it is not already running and opens it in your browser.
+
+You can also open the same Codex project and the same Desktop/ARVE folder. Say:
 
 ```text
 open my dashboard

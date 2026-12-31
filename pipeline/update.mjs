@@ -6,6 +6,7 @@ import {spawn, spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {root} from './tools.mjs';
 import {linkProjectsDir, setupStampMatches, writeSetupStamp} from './projects-dir.mjs';
+import {createDesktopShortcut, shortcutMessage} from './desktop-shortcut.mjs';
 
 const git = (args, extra = {}) => spawnSync('git', args, {windowsHide: true, cwd: root, encoding: 'utf8', maxBuffer: 8 << 20, ...extra});
 
@@ -82,6 +83,13 @@ export function applyUpdate() {
     if (pop.status !== 0) say('Your stashed changes did not apply cleanly. They are still in git stash. Run git stash pop when you are ready.');
     else say('Local changes were put back.');
   }
+  try {
+    const shortcut = createDesktopShortcut();
+    say(`Desktop shortcut: ${shortcut.path}`);
+    say(shortcutMessage(shortcut));
+  } catch (error) {
+    say('Could not create the desktop shortcut: ' + (error.message || error));
+  }
   return {stashed, setup, log: lines.filter(Boolean), behind: status.behind};
 }
 
@@ -98,6 +106,7 @@ if (isMain) {
     if (process.argv.includes('--apply')) {
       const result = applyUpdate();
       console.log(result.setup ? 'Update finished. Setup ran.' : 'Update finished.');
+      console.log('The ARVE shortcut is on your desktop. Double-click it to open ARVE.');
       if (process.argv.includes('--restart')) relaunch();
     } else {
       const status = checkUpdate();

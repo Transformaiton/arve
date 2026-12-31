@@ -86,4 +86,4 @@ Tell them the path. Do not ask if they did not name one.
 npm run link
 ```
 
-Open the address it prints. Do not guess the port. Say ARVE is ready, where videos are saved, and that they update later by saying "update ARVE" or pressing **Update to latest**. Then read `skills/make-video/SKILL.md` before making a video.
+Open the address it prints. Do not guess the port. Say ARVE is ready, where videos are saved, and that they update later by saying "update ARVE" or pressing **Update to latest**. Setup puts an **ARVE** shortcut on the desktop: tell them it is there and that they open ARVE by double-clicking it. Then read `skills/make-video/SKILL.md` before making a video.

@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {findFile, paths, browserName, root, voiceModelFiles} from './tools.mjs';
 import {ytDlpBin} from './yt-dlp.mjs';
+import {shortcutPath} from './desktop-shortcut.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -36,6 +37,7 @@ export function checks() {
     {name: 'transcribe environment', ok: existsSync(paths.transcribePython), detail: existsSync(paths.transcribePython) ? paths.transcribePython : 'run npm run setup'},
     {name: 'voice model', ok: voiceModelFiles.every(file => existsSync(join(paths.voiceModels, file.name))), detail: voiceModelFiles.every(file => existsSync(join(paths.voiceModels, file.name))) ? 'kokoro files present' : 'run npm run setup'},
     {name: 'headless browser', ok: Boolean(findFile(paths.browser, browserName)), detail: findFile(paths.browser, browserName) ? 'chrome-headless-shell present' : 'run npm run setup'},
+    {name: 'desktop shortcut', ok: existsSync(shortcutPath()), detail: existsSync(shortcutPath()) ? shortcutPath() : 'run npm run setup'},
   ];
   return lines;
 }

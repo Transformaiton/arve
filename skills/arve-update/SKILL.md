@@ -21,11 +21,12 @@ npm run link
 1. Warns if there are local changes, stashes them, and puts them back after the pull.
 2. `git pull --ff-only origin main`.
 3. `git lfs pull` when Git LFS is installed. If it is not, say so and continue.
-4. `npm install`.
+4. `npm install`. That also creates or refreshes the **ARVE** desktop shortcut, including the first update from an older install.
 5. `npm run setup` only when the requirements or the lockfile changed. Otherwise it skips the big download.
 6. Leaves `projectsDir` (their videos folder) alone.
+7. Creates or refreshes the **ARVE** desktop shortcut again if needed.
 
-Then open the address `npm run link` prints. Tell them they are on the latest version.
+Then open the address `npm run link` prints. Tell them they are on the latest version, that the ARVE shortcut is on the desktop, and that they open ARVE by double-clicking it.
 
 The same work runs when they press **Update to latest** at the top of the dashboard. Do not use that button inside the Windows app. The installed app updates from GitHub Releases with **Update now**.
 

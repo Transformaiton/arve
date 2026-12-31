@@ -6,7 +6,7 @@
 Set up ARVE from https://github.com/Transformaiton/arve in this folder
 ```
 
-That fills the folder you already opened, installs the tools (about 2 GB the first time), and opens the editor. Your videos go in a folder called `ARVE` inside Videos. Later, say `update ARVE` or press **Update to latest**.
+That fills the folder you already opened, installs the tools (about 2 GB the first time), puts an **ARVE** shortcut on your desktop, and opens the editor. Double-click the shortcut to open ARVE later. Your videos go in a folder called `ARVE` inside Videos. Later, say `update ARVE` or press **Update to latest**.
 
 Pick the app you already have. Each guide is written for someone who usually only uses chat:
 
