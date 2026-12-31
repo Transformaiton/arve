@@ -22,6 +22,9 @@ test('Windows shortcut uses the real Desktop, ARVE.lnk, the ARVE icon, and a hid
   assert.match(ps1, /wscript\.exe/);
   assert.match(vbs, /open-editor\.mjs/);
   assert.match(vbs, /, 0, True\)/);
+  assert.match(vbs, /Replace\(Replace\(node, vbCr, ""\), vbLf, ""\)/);
+  assert.match(vbs, /Not fso\.FileExists\(node\)/);
+  assert.match(shortcut, /writeFileSync\(join\(cache, 'node-path\.txt'\), process\.execPath\)/);
   assert.equal(existsSync(join(root, 'arve', 'branding', 'icon.ico')), true);
 });
 

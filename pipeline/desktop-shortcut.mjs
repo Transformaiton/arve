@@ -53,7 +53,7 @@ function iconFile() {
 function rememberNode() {
   const cache = join(repo, '.cache');
   mkdirSync(cache, {recursive: true});
-  writeFileSync(join(cache, 'node-path.txt'), process.execPath + '\n');
+  writeFileSync(join(cache, 'node-path.txt'), process.execPath);
 }
 
 function quoteDesktop(value) {
