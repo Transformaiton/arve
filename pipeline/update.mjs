@@ -35,6 +35,14 @@ export function checkUpdate() {
   return {git: true, behind: count, commits, head, remote, localVersion, remoteVersion, dirty: Boolean(dirty), detail: count ? `${count} new commit${count === 1 ? '' : 's'} on main.` : 'You are on the latest version.'};
 }
 
+export function localStamp() {
+  if (!gitAvailable()) return {head: '', localVersion: ''};
+  const head = git(['rev-parse', 'HEAD']).stdout.trim();
+  let localVersion = '';
+  try { localVersion = JSON.parse(git(['show', 'HEAD:package.json']).stdout).version || ''; } catch { /* ignore */ }
+  return {head, localVersion};
+}
+
 function run(command, args) {
   const result = spawnSync(command, args, {windowsHide: true, cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' && (command === 'npm' || command === 'npm.cmd')});
   const text = `${result.stdout || ''}${result.stderr || ''}`.trim();

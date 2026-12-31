@@ -535,15 +535,57 @@ function tellAlo(text) {
 }
 window.arveTellAlo = tellAlo;
 
+function versionText(info = {}) {
+  const version = state.data?.product?.version || info.localVersion || '';
+  const commit = String(info.head || state.data?.product?.commit || '').slice(0, 7);
+  if (version && commit) return `Version ${version} · ${commit}`;
+  if (version) return `Version ${version}`;
+  return commit || '';
+}
+
+async function checkLatest(status, button, version) {
+  status.textContent = 'Checking GitHub…';
+  try {
+    if (window.arveDesktop?.checkForUpdates) {
+      const desk = await window.arveDesktop.checkForUpdates();
+      if (desk?.version && !state.data?.product?.commit) version.textContent = `Version ${desk.version}`;
+      if (desk?.state === 'available') {
+        button.classList.add('behind');
+        status.textContent = `GitHub has ${desk.version}. Press UPDATE TO LATEST.`;
+        return desk;
+      }
+    }
+    const check = await (await fetch('/api/arve/update')).json();
+    version.textContent = versionText(check) || version.textContent;
+    if (check.error) {
+      status.textContent = check.error;
+      return check;
+    }
+    if (check.behind) {
+      button.classList.add('behind');
+      const remote = check.remoteVersion || check.remote?.slice(0, 7) || 'a newer version';
+      status.textContent = `GitHub has ${remote}. Press UPDATE TO LATEST.`;
+      return check;
+    }
+    button.classList.remove('behind');
+    status.textContent = 'You are on the latest version.';
+    return check;
+  } catch (error) {
+    status.textContent = error.message || 'Could not check GitHub.';
+    return null;
+  }
+}
+
 function mountFooter() {
   if (document.getElementById('arve-footer')) return;
-  const status = h('span', {id: 'arve-footer-status'}, 'Saved on this device');
+  const version = h('span', {id: 'arve-footer-version', class: 'arve-footer-version'}, versionText());
+  const status = h('span', {id: 'arve-footer-status'}, 'Checking GitHub…');
   const button = h('button', {type: 'button', id: 'arve-footer-update', class: 'arve-footer-update'}, 'UPDATE TO LATEST');
   const footer = h('footer', {id: 'arve-footer', class: 'arve-footer'},
     h('a', {class: 'arve-footer-brand', href: 'https://transformaiton.net', target: '_blank', rel: 'noreferrer'},
       h('img', {alt: '', src: '/arve/branding/icon-64.png'}),
       h('span', {}, 'transformaiton.net')),
-    h('div', {class: 'arve-footer-mid'}, status, button),
+    h('div', {class: 'arve-footer-mid'}, version, status, button),
     h('div', {class: 'arve-footer-end'},
       h('button', {type: 'button', class: 'arve-footer-tour', onclick: () => replayTour({onSaved: applySettings})}, 'TOUR'),
       h('a', {class: 'arve-footer-help', href: 'https://transformaiton.net/tools/Tnet_video_editor', target: '_blank', rel: 'noreferrer'},
@@ -551,23 +593,23 @@ function mountFooter() {
         'HELP')));
   document.body.append(footer);
   document.body.classList.add('arve-has-footer');
+  checkLatest(status, button, version);
   button.onclick = async () => {
     button.disabled = true;
-    status.textContent = 'Checking versions…';
+    status.textContent = 'Checking GitHub…';
     try {
       if (window.arveDesktop) {
         await window.arveDesktop.installUpdate();
         status.textContent = 'Updating…';
         return;
       }
-      const check = await (await fetch('/api/arve/update')).json();
-      const local = check.localVersion || check.head?.slice(0, 7) || 'this copy';
-      const remote = check.remoteVersion || check.remote?.slice(0, 7) || 'GitHub';
-      if (!check.behind) {
-        status.textContent = `You are on ${local}. GitHub has ${remote}.`;
+      const check = await checkLatest(status, button, version);
+      if (!check || check.error || !check.behind) {
         button.disabled = false;
         return;
       }
+      const local = versionText(check) || 'this copy';
+      const remote = check.remoteVersion || check.remote?.slice(0, 7) || 'GitHub';
       if (!confirm(`This computer has ${local}. GitHub has ${remote}. Update now?`)) {
         status.textContent = 'Saved on this device';
         button.disabled = false;
@@ -600,7 +642,7 @@ function mountFooter() {
  *  Product chrome must not be in those frames. */
 function rendering() {
   if (new URLSearchParams(location.search).get('render') === '1') return true;
-  return /\/stage\.html$/.test(location.pathname);
+  return /\/(?:stage|caption-stage)\.html$/.test(location.pathname);
 }
 
 function mount() {

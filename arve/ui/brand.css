@@ -24,6 +24,8 @@ body.review.arve-has-footer{height:calc(100vh - 68px);padding-bottom:0}
 .arve-footer a{color:#1c1a17;text-decoration:none;display:flex;align-items:center;gap:8px}
 .arve-footer-brand img{width:28px;height:28px;border-radius:8px}
 .arve-footer-mid{display:flex;align-items:center;gap:12px}
+.arve-footer-version{color:#1c1a17;font:700 12px/1.2 "Dash Text",system-ui,sans-serif;white-space:nowrap}
+.arve-footer-update.behind{box-shadow:0 0 0 2px #1d6fe8}
 button.arve-footer-update,.arve-footer button.arve-footer-update{padding:8px 14px;border:0;border-radius:8px;background:#1d6fe8 !important;color:#fff !important;font:750 12px/1 "Dash Text",system-ui,sans-serif;letter-spacing:.04em}
 .arve-footer-end{display:flex;align-items:center;gap:14px}
 .arve-footer-help{font-weight:750}

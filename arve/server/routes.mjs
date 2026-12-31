@@ -17,7 +17,7 @@ import {allProviders, completeWith, describeProvider, findProvider, probeProvide
 import {publicSettings, readSettings, writeSettings} from '../providers/store.mjs';
 import {setupState, startSetup} from './setup-job.mjs';
 import {spawn} from 'node:child_process';
-import {applyUpdate, checkUpdate} from '../../pipeline/update.mjs';
+import {applyUpdate, checkUpdate, localStamp} from '../../pipeline/update.mjs';
 
 const product = JSON.parse(readFileSync(join(root, 'arve', 'product.json'), 'utf8'));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -88,7 +88,7 @@ export async function handleArveApi(req, res, path) {
       const selected = findProvider(settings.provider);
       const cliReady = Boolean(selected && selected.kind === 'cli' && commandExists(selected.command()));
       return send(res, 200, {
-        product: {...product, version: pkg.version},
+        product: {...product, version: pkg.version, commit: localStamp().head},
         settings: publicSettings(settings),
         edit: {mode: cliReady ? 'cli' : 'queue', message: QUEUE_MESSAGE},
         providers: allProviders().map(provider => describeProvider(provider, settings)),
