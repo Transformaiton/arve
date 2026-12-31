@@ -423,45 +423,62 @@ function sendStill(res, video, target, at) {
 
 let pieceRunning = 0;
 const pieceWait = [];
-function sendPieceThumb(req, res, theme, piece) {
-  if (!/^[a-z0-9-]+$/.test(theme) || !/^[a-z0-9/_-]+$/.test(piece)) return sendJson(res, 400, {error: 'Unknown piece.'});
+function pieceThumbPath(theme, piece) {
+  return join(root, '.cache', 'piece-thumbs', theme, piece.replaceAll('/', '-') + '.png');
+}
+
+function pieceExists(theme, piece) {
   const [category, id] = piece.split('/');
   const local = join(root, 'library', 'themes', theme, category || '', 'pieces', `${id || ''}.js`);
   const shared = join(root, 'library', '_shared', 'common', category || '', 'pieces', `${id || ''}.js`);
   const signature = join(root, 'library', '_shared', 'signature', 'pieces', `${id || piece}.js`);
-  if (!existsSync(themeFile(local)) && !existsSync(shared) && !existsSync(signature) && piece !== 'overlays/source-clip') return sendJson(res, 404, {error: 'No such piece.'});
-  const target = join(root, '.cache', 'piece-thumbs', theme, piece.replaceAll('/', '-') + '.png');
-  const send = () => {
+  return existsSync(themeFile(local)) || existsSync(shared) || existsSync(signature) || piece === 'overlays/source-clip';
+}
+
+function drawPieceThumb(theme, piece, port) {
+  const target = pieceThumbPath(theme, piece);
+  if (existsSync(target) && statSync(target).size > 1000) return Promise.resolve(target);
+  return new Promise((ok, bad) => {
+    const run = () => new Promise(done => {
+      if (existsSync(target) && statSync(target).size > 1000) { ok(target); done(); return; }
+      let bin;
+      try { bin = browserBinary(); } catch {
+        try { bin = '/usr/bin/google-chrome'; } catch { /* fall through */ }
+        if (!existsSync(bin)) { bad(Error('The headless browser is not installed. Run:  npm run setup')); done(); return; }
+      }
+      mkdirSync(dirname(target), {recursive: true});
+      const page = `http://127.0.0.1:${port}/library/_shared/stage.html?theme=${encodeURIComponent(theme)}&piece=${encodeURIComponent(piece)}&t=0.8`;
+      const shot = target.replaceAll('\\', '/');
+      const draw = (attempt) => {
+        execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${shot}`, '--window-size=270,480', '--virtual-time-budget=4000', page], {timeout: 25000, windowsHide: true}, () => {
+          if (existsSync(target) && statSync(target).size > 1000) { ok(target); done(); return; }
+          if (attempt < 2) { draw(attempt + 1); return; }
+          bad(Error('Could not draw that preview.'));
+          done();
+        });
+      };
+      draw(1);
+    });
+    const start = () => {
+      pieceRunning++;
+      run().finally(() => {
+        pieceRunning--;
+        const next = pieceWait.shift();
+        if (next) next();
+      });
+    };
+    if (pieceRunning < 3) start();
+    else pieceWait.push(start);
+  });
+}
+
+function sendPieceThumb(req, res, theme, piece) {
+  if (!/^[a-z0-9-]+$/.test(theme) || !/^[a-z0-9/_-]+$/.test(piece)) return sendJson(res, 400, {error: 'Unknown piece.'});
+  if (!pieceExists(theme, piece)) return sendJson(res, 404, {error: 'No such piece.'});
+  drawPieceThumb(theme, piece, req.socket.localPort).then(target => {
     res.writeHead(200, {'content-type': 'image/png', 'cache-control': 'public, max-age=86400'});
     createReadStream(target).pipe(res);
-  };
-  if (existsSync(target) && statSync(target).size > 1000) return send();
-  const run = () => new Promise(done => {
-    if (existsSync(target) && statSync(target).size > 1000) { send(); done(); return; }
-    let bin;
-    try { bin = browserBinary(); } catch {
-      try { bin = '/usr/bin/google-chrome'; } catch { /* fall through */ }
-      if (!existsSync(bin)) { sendJson(res, 503, {error: 'The headless browser is not installed. Run:  npm run setup'}); done(); return; }
-    }
-    mkdirSync(dirname(target), {recursive: true});
-    const port = req.socket.localPort;
-    const page = `http://127.0.0.1:${port}/library/_shared/stage.html?theme=${encodeURIComponent(theme)}&piece=${encodeURIComponent(piece)}&t=0.8`;
-    execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${target}`, '--window-size=270,480', '--virtual-time-budget=1800', page], {timeout: 12000, windowsHide: true}, error => {
-      if (error || !existsSync(target)) sendJson(res, 500, {error: 'Could not draw that preview.'});
-      else send();
-      done();
-    });
-  });
-  const start = () => {
-    pieceRunning++;
-    run().finally(() => {
-      pieceRunning--;
-      const next = pieceWait.shift();
-      if (next) next();
-    });
-  };
-  if (pieceRunning < 3) start();
-  else pieceWait.push(start);
+  }).catch(error => sendJson(res, error.message.includes('not installed') ? 503 : 500, {error: error.message}));
 }
 
 const STYLE_GRADE = {
@@ -486,8 +503,12 @@ function hexColor(value, fallback) {
   return '0x' + String(value || fallback).replace('#', '');
 }
 
+function ffmpegFont(file) {
+  return String(file).replaceAll('\\', '/').replaceAll(':', '\\:').replaceAll("'", "\\'");
+}
+
 function drawLabel(font, text, x, y, size, color) {
-  const face = font ? `fontfile=${font}:` : '';
+  const face = font ? `fontfile='${ffmpegFont(font)}':` : '';
   return `drawtext=${face}text='${text}':x=${x}:y=${y}:fontsize=${size}:fontcolor=${color}`;
 }
 
@@ -632,6 +653,204 @@ function sendStyleThumb(req, res, theme, project) {
   });
 }
 
+function sendVideoFile(res, file) {
+  res.writeHead(200, {'content-type': 'video/mp4', 'cache-control': 'public, max-age=86400'});
+  createReadStream(file).pipe(res);
+}
+
+function sampleFootage() {
+  const talking = join(root, 'examples', 'talking-head', 'footage.mp4');
+  const sample = join(root, 'library', '_shared', 'sample', 'clip.mp4');
+  return existsSync(talking) ? talking : sample;
+}
+
+function stylePreviewPath(theme) {
+  return join(root, '.cache', 'style-previews', `${theme}.mp4`);
+}
+
+function piecePreviewPath(theme, piece) {
+  return join(root, '.cache', 'piece-previews', theme, piece.replaceAll('/', '-') + '.mp4');
+}
+
+function filledStyleFilter(video, theme, look, title, font) {
+  const frame = join(root, '.cache', 'style-previews', `detect-${process.pid}.jpg`);
+  mkdirSync(dirname(frame), {recursive: true});
+  return new Promise(resolve => {
+    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1', '-i', video, '-frames:v', '1', frame], {timeout: 15000, windowsHide: true}, () => {
+      let py = 'python3';
+      try { py = effectsPython(); } catch { /* system python */ }
+      execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'detect', frame], {timeout: 15000, windowsHide: true}, (error, stdout) => {
+        try { rmSync(frame, {force: true}); } catch { /* temp frame */ }
+        const crop = String(stdout || '').trim();
+        const fill = crop && crop !== 'none' ? [`crop=${crop}`, 'scale=360:640'] : ['scale=360:640:force_original_aspect_ratio=increase', 'crop=360:640'];
+        resolve([...fill, ...styleLookFilters(theme, look, title, font)].join(','));
+      });
+    });
+  });
+}
+
+function ensureStylePreview(theme) {
+  const target = stylePreviewPath(theme);
+  if (existsSync(target) && statSync(target).size > 1000) return Promise.resolve(target);
+  return oncePreview(`style:${theme}`, () => ensureStylePreviewNow(theme));
+}
+
+function ensureStylePreviewNow(theme) {
+  const target = stylePreviewPath(theme);
+  if (existsSync(target) && statSync(target).size > 1000) return Promise.resolve(target);
+  const themeDir = join(root, 'library', 'themes', theme);
+  const video = sampleFootage();
+  if (!existsSync(join(themeDir, 'theme.json')) || !existsSync(video)) return Promise.reject(Error('No style preview source.'));
+  mkdirSync(dirname(target), {recursive: true});
+  const tmp = `${target}.${process.pid}.${Date.now()}.mp4`;
+  let look = {}, title = theme;
+  try { const meta = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')); look = meta.look || {}; title = meta.title || theme; } catch { /* defaults */ }
+  const font = styleFont(themeDir, look.head);
+  return filledStyleFilter(video, theme, look, title, font).then(vf => new Promise((ok, bad) => {
+    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1', '-t', '3.2', '-i', video, '-vf', vf, '-an', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], {timeout: 30000, windowsHide: true}, (error, stdout, stderr) => {
+      if (error || !existsSync(tmp)) { bad(Error(String(stderr || error?.message || 'Could not make that style preview.').trim())); return; }
+      try { renameSync(tmp, target); ok(target); } catch (renameError) { bad(renameError); }
+    });
+  }));
+}
+
+function captionStillPath() {
+  return join(root, '.cache', 'caption-still.jpg');
+}
+
+function ensureCaptionStill() {
+  const target = captionStillPath();
+  if (existsSync(target) && statSync(target).size > 1000) return Promise.resolve(target);
+  mkdirSync(dirname(target), {recursive: true});
+  const sample = join(root, 'library', '_shared', 'sample', 'clip.mp4');
+  return new Promise((ok, bad) => {
+    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1.6', '-i', sample, '-frames:v', '1', '-vf', 'scale=270:480:force_original_aspect_ratio=increase,crop=270:480', target], {timeout: 15000, windowsHide: true}, error => {
+      if (error || !existsSync(target)) bad(error || Error('Could not grab the caption sample.'));
+      else ok(target);
+    });
+  });
+}
+
+function captionThumbPath(theme, id) {
+  return join(root, '.cache', 'piece-thumbs', theme, `captions-${id}.png`);
+}
+
+function drawCaptionThumb(theme, id, port) {
+  const target = captionThumbPath(theme, id);
+  if (existsSync(target) && statSync(target).size > 1000) return Promise.resolve(target);
+  return new Promise((ok, bad) => {
+    const run = () => new Promise(done => {
+      if (existsSync(target) && statSync(target).size > 1000) { ok(target); done(); return; }
+      let bin;
+      try { bin = browserBinary(); } catch {
+        if (!existsSync('/usr/bin/google-chrome')) { bad(Error('The headless browser is not installed. Run:  npm run setup')); done(); return; }
+        bin = '/usr/bin/google-chrome';
+      }
+      mkdirSync(dirname(target), {recursive: true});
+      const page = `http://127.0.0.1:${port}/library/_shared/caption-stage.html?theme=${encodeURIComponent(theme)}&style=${encodeURIComponent(id)}&t=1.6`;
+      ensureCaptionStill().catch(() => {});
+      const shot = target.replaceAll('\\', '/');
+      const draw = (attempt) => {
+        execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${shot}`, '--window-size=270,480', '--virtual-time-budget=5000', page], {timeout: 25000, windowsHide: true}, () => {
+          if (existsSync(target) && statSync(target).size > 1000) { ok(target); done(); return; }
+          if (attempt < 2) { draw(attempt + 1); return; }
+          bad(Error('Could not draw that caption preview.'));
+          done();
+        });
+      };
+      draw(1);
+    });
+    const start = () => {
+      pieceRunning++;
+      run().finally(() => {
+        pieceRunning--;
+        const next = pieceWait.shift();
+        if (next) next();
+      });
+    };
+    if (pieceRunning < 3) start();
+    else pieceWait.push(start);
+  });
+}
+
+const previewJobs = new Map();
+function oncePreview(key, work) {
+  if (previewJobs.has(key)) return previewJobs.get(key);
+  const job = Promise.resolve().then(work).finally(() => previewJobs.delete(key));
+  previewJobs.set(key, job);
+  return job;
+}
+
+function stillToPreview(png, target) {
+  return new Promise((ok, bad) => {
+    mkdirSync(dirname(target), {recursive: true});
+    const tmp = `${target}.${process.pid}.${Date.now()}.mp4`;
+    execFile('ffmpeg', ['-v', 'error', '-y', '-loop', '1', '-i', png, '-t', '2.4', '-r', '12', '-vf', 'scale=270:480', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', tmp], {timeout: 20000, windowsHide: true}, (error, stdout, stderr) => {
+      if (error || !existsSync(tmp)) { bad(Error(String(stderr || error?.message || 'Could not make that piece preview.').trim())); return; }
+      try { renameSync(tmp, target); ok(target); } catch (renameError) {
+        if (existsSync(target) && statSync(target).size > 1000) ok(target);
+        else bad(renameError);
+      }
+    });
+  });
+}
+
+function ensurePiecePreview(theme, piece, port) {
+  const target = piecePreviewPath(theme, piece);
+  if (existsSync(target) && statSync(target).size > 1000) return Promise.resolve(target);
+  return oncePreview(`piece:${theme}:${piece}`, () => {
+    if (existsSync(target) && statSync(target).size > 1000) return target;
+    const [category, id] = piece.split('/');
+    const drawn = category === 'captions' && id ? drawCaptionThumb(theme, id, port) : drawPieceThumb(theme, piece, port);
+    return drawn.then(png => stillToPreview(png, target));
+  });
+}
+
+function sendStylePreview(res, theme) {
+  if (!/^[a-z0-9-]+$/.test(theme)) return sendJson(res, 400, {error: 'Unknown style.'});
+  ensureStylePreview(theme).then(file => sendVideoFile(res, file)).catch(error => sendJson(res, 500, {error: error.message}));
+}
+
+function sendPiecePreview(req, res, theme, piece) {
+  if (!/^[a-z0-9-]+$/.test(theme) || !/^[a-z0-9/_-]+$/.test(piece)) return sendJson(res, 400, {error: 'Unknown piece.'});
+  const [category, id] = piece.split('/');
+  if ((category === 'effects' || category === 'transitions') && id) {
+    const clip = effectClip(theme, id);
+    if (clip) return sendVideoFile(res, clip);
+    const local = join(root, 'library', 'themes', theme, category, 'clips', `${id}.mp4`);
+    if (existsSync(local)) return sendVideoFile(res, local);
+  }
+  if (category === 'captions' && id) {
+    const catalog = join(root, 'library', 'themes', theme, 'captions', 'catalog.json');
+    if (!existsSync(catalog)) return sendJson(res, 404, {error: 'No such caption.'});
+  }
+  ensurePiecePreview(theme, piece, req.socket.localPort).then(file => sendVideoFile(res, file)).catch(error => sendJson(res, 500, {error: error.message}));
+}
+
+async function prepareLibraryPreviews(port) {
+  const themes = JSON.parse(readFileSync(join(root, 'library', 'themes', 'index.json'), 'utf8'));
+  for (const theme of themes) {
+    try { await ensureStylePreview(theme); } catch (error) { console.error(`style preview ${theme}: ${error.message}`); }
+    const cats = new Set(['overlays', 'text', 'd3', 'three', 'lottie', 'panels']);
+    try {
+      const meta = JSON.parse(readFileSync(join(root, 'library', 'themes', theme, 'theme.json'), 'utf8'));
+      for (const cat of meta.categories || []) cats.add(cat);
+    } catch { /* theme list is enough */ }
+    for (const cat of cats) {
+      if (cat === 'effects' || cat === 'transitions' || cat === 'fonts' || cat === 'voiceover') continue;
+      for (const folder of [join(root, 'library', 'themes', theme, cat, 'catalog.json'), join(root, 'library', '_shared', 'common', cat, 'catalog.json')]) {
+        if (!existsSync(folder)) continue;
+        let items = [];
+        try { items = JSON.parse(readFileSync(folder, 'utf8')).items || []; } catch { continue; }
+        for (const item of items) {
+          const piece = item.piece || `${cat}/${item.id}`;
+          try { await ensurePiecePreview(theme, piece, port); } catch (error) { console.error(`piece preview ${theme} ${piece}: ${error.message}`); }
+        }
+      }
+    }
+  }
+}
+
 function api(req, res, path) {
   if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});
   if (path === '/api/library' && req.method === 'GET') {
@@ -684,6 +903,20 @@ function api(req, res, path) {
   if (req.method === 'GET' && path === '/api/arve/effect-thumb') {
     const url = new URL(req.url, 'http://localhost');
     return sendEffectThumb(res, url.searchParams.get('theme') || '', url.searchParams.get('id') || '');
+  }
+  if (req.method === 'GET' && path === '/api/arve/style-preview') {
+    const url = new URL(req.url, 'http://localhost');
+    return sendStylePreview(res, url.searchParams.get('theme') || '');
+  }
+  if (req.method === 'GET' && path === '/api/arve/caption-still') {
+    return ensureCaptionStill().then(file => {
+      res.writeHead(200, {'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400'});
+      createReadStream(file).pipe(res);
+    }).catch(error => sendJson(res, 500, {error: error.message}));
+  }
+  if (req.method === 'GET' && path === '/api/arve/piece-preview') {
+    const url = new URL(req.url, 'http://localhost');
+    return sendPiecePreview(req, res, url.searchParams.get('theme') || '', url.searchParams.get('piece') || '');
   }
   if (path === '/api/import' && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
@@ -1058,7 +1291,11 @@ export function start(port = 4600) {
       if (!local('http://' + (req.headers.host ?? '')) || (req.headers.origin && !local(req.headers.origin))) return sendJson(res, 403, {error: 'This server only answers pages opened on this computer.'});
       try { Promise.resolve(handle(req, res)).catch(fail); } catch (error) { fail(error); } };
     const server = createServer(safe).on('error', bad);
-    server.listen(port, '127.0.0.1', () => ok({server, port: server.address().port}));
+    server.listen(port, '127.0.0.1', () => {
+      const bound = server.address().port;
+      setTimeout(() => prepareLibraryPreviews(bound).catch(error => console.error(error.message)), 1200);
+      ok({server, port: bound});
+    });
   });
 }
 

@@ -65,6 +65,65 @@ requestAnimationFrame(function tick() { for (const c of liveCaptions) c.handle.s
 
 const loopVideo = (src, {muted = true} = {}) => h('video', {src, loop: true, muted, playsinline: true, preload: 'metadata'});
 
+let previewGen = 0, previewWait = 0;
+function syncStylesLoading() {
+  const loading = document.getElementById('styles-loading');
+  if (loading) loading.hidden = previewWait <= 0;
+}
+function beginPreview() {
+  const gen = previewGen;
+  previewWait++;
+  syncStylesLoading();
+  let done = false;
+  return () => {
+    if (done || gen !== previewGen) return;
+    done = true;
+    previewWait = Math.max(0, previewWait - 1);
+    syncStylesLoading();
+  };
+}
+function mediaWait() {
+  return h('div', {class: 'media-wait'}, 'LOADING');
+}
+function whenVideoReady(video, done) {
+  if (!video) return;
+  video.style.opacity = '0';
+  const ready = () => {
+    if (video.readyState >= 2 && video.videoWidth > 0) {
+      video.style.opacity = '1';
+      done();
+    }
+  };
+  video.addEventListener('loadeddata', ready);
+  video.addEventListener('playing', ready);
+  video.addEventListener('error', () => {
+    video.style.opacity = '0';
+    const src = video.getAttribute('src');
+    if (!src || video.dataset.retried) return;
+    video.dataset.retried = '1';
+    setTimeout(() => { video.src = src; video.play().catch(() => {}); }, 1200);
+  });
+  if (video.readyState >= 2) ready();
+}
+function thumbLooksBlank(img) {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16; canvas.height = 16;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0, 16, 16);
+    const data = ctx.getImageData(0, 0, 16, 16).data;
+    let min = 255, max = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const v = (data[i] + data[i + 1] + data[i + 2]) / 3;
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    return max - min < 10;
+  } catch {
+    return false;
+  }
+}
+
 // ---------- one shared audio player for the voiceover section ----------
 const audio = new Audio();
 let playingButton = null, playingBar = null;
@@ -85,48 +144,55 @@ const cardText = (name, id, description, tag) => h('div', {class: 'body'},
 
 /** A looping clip: effects and transitions. */
 function effectCard(item, category = 'effects') {
-  const skeleton = h('div', {class: 'skeleton', 'aria-hidden': 'true'});
-  const video = item.src ? h('video', {loop: true, muted: true, playsinline: true, preload: 'none'}) : null;
-  const media = h('div', {class: 'media'}, skeleton, video);
+  const video = item.src
+    ? h('video', {loop: true, muted: true, playsinline: true, preload: 'none'})
+    : loopVideo(SAMPLE);
+  const wait = mediaWait();
+  const media = h('div', {class: 'media'}, video, wait);
   const card = h('button', {class: 'card', style: `--ratio:${item.portrait ? '9/16' : '470/450'}`, onclick: () => openModal(category, item)},
     media, cardText(item.name, item.id, item.description, item.group));
+  const done = beginPreview();
+  whenVideoReady(video, () => { wait.hidden = true; done(); });
   card.activate = () => {
-    if (!video) return;
-    if (!video.getAttribute('src')) video.src = `${dir(category)}/${item.src}`;
-    skeleton.hidden = true;
+    if (item.src && !video.getAttribute('src')) video.src = `${dir(category)}/${item.src}`;
     video.play().catch(() => {});
   };
-  card.deactivate = () => video?.pause();
+  card.deactivate = () => video.pause();
   return card;
 }
 
 function pieceCard(category, item) {
-  // Overlay pieces have no background of their own: show them over the sample footage, as they would be used.
-  const under = item.over ? loopVideo(SAMPLE) : null;
-  const layer = h('div', {style: 'position:absolute;inset:0'});
-  const media = h('div', {class: 'media', style: item.over || item.tall ? '--ratio:9/16' : null}, under, layer);   // tall: a full-frame portrait card with its own background
+  const video = h('video', {loop: true, muted: true, playsinline: true, preload: 'none'});
+  const wait = mediaWait();
+  const media = h('div', {class: 'media', style: item.over || item.tall ? '--ratio:9/16' : null}, video, wait);
   const card = h('button', {class: 'card', onclick: () => openModal(category, item)}, media, cardText(item.name, item.piece, item.description, item.shared ? `${item.group} · shared` : item.group));
   card.style.setProperty('--ratio', item.over || item.tall ? '9/16' : '1');
-  const thumb = h('img', {alt: '', loading: 'lazy', style: 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#120c2e'});
-  const wait = h('span', {class: 'wait'}, 'Loading…');
-  layer.append(wait, thumb);
-  thumb.addEventListener('load', () => { wait.hidden = true; });
-  thumb.addEventListener('error', () => { wait.textContent = 'Preview unavailable'; });
-  thumb.src = `/api/arve/piece-thumb?theme=${encodeURIComponent(THEME)}&piece=${encodeURIComponent(item.piece)}`;
-  card.activate = () => {};
-  card.deactivate = () => {};
+  const done = beginPreview();
+  whenVideoReady(video, () => { wait.hidden = true; done(); });
+  const src = `/api/arve/piece-preview?theme=${encodeURIComponent(THEME)}&piece=${encodeURIComponent(item.piece)}`;
+  card.activate = () => {
+    if (!video.getAttribute('src')) video.src = src;
+    video.play().catch(() => {});
+  };
+  card.deactivate = () => video.pause();
   return card;
 }
 
 function captionCard(item) {
   const style = captionStyles.find(s => s.id === item.id);
-  const video = loopVideo(SAMPLE);
-  const layer = h('div', {class: 'cap-layer'});
-  const entry = {video, handle: mountCaptions(layer, style, words)};
+  const video = h('video', {loop: true, muted: true, playsinline: true, preload: 'none'});
+  const wait = mediaWait();
+  const media = h('div', {class: 'media'}, video, wait);
   const card = h('button', {class: 'card', style: '--ratio:9/16', onclick: () => openModal('captions', {...style, ...item})},
-    h('div', {class: 'media'}, video, layer), cardText(style.name, item.id, style.description, `${item.group} · ${style.font}`));
-  card.activate = () => { video.play().catch(() => {}); liveCaptions.add(entry); };
-  card.deactivate = () => { video.pause(); liveCaptions.delete(entry); };
+    media, cardText(style.name, item.id, style.description, `${item.group} · ${style.font}`));
+  const done = beginPreview();
+  whenVideoReady(video, () => { wait.hidden = true; done(); });
+  const src = `/api/arve/piece-preview?theme=${encodeURIComponent(THEME)}&piece=${encodeURIComponent(`captions/${item.id}`)}`;
+  card.activate = () => {
+    if (!video.getAttribute('src')) video.src = src;
+    video.play().catch(() => {});
+  };
+  card.deactivate = () => video.pause();
   return card;
 }
 
@@ -211,6 +277,8 @@ function drawVisible(sampleText = 'Five ways to make money') {
   const grid = document.getElementById('piece-grid');
   const loading = document.getElementById('styles-loading');
   if (!catalog || !grid) return;
+  previewGen++;
+  previewWait = 0;
   if (loading) loading.hidden = false;
   const matched = pendingItems.filter(item => {
     const search = [item.id, item.name, item.family, item.group, item.description, item.note, item.voice].filter(Boolean).join(' ').toLowerCase();
@@ -224,7 +292,7 @@ function drawVisible(sampleText = 'Five ways to make money') {
   const count = document.getElementById('tab-count');
   if (count) count.textContent = `${slice.length} of ${matched.length} pieces`;
   document.getElementById('empty').hidden = matched.length > 0;
-  if (loading) loading.hidden = true;
+  syncStylesLoading();
 }
 
 tabs.append(...catalogs.map(catalog => h('button', {type: 'button', 'data-tab': catalog.id, 'aria-pressed': 'false', onclick: () => showTab(catalog.id)}, `${catalog.title} (${catalog.items.length})`)));

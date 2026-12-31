@@ -38,7 +38,7 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 #list a.project.novideo{opacity:.6}
 
 /* ---------- layout ---------- */
-#app{display:grid;grid-template-columns:minmax(0,1fr) 8px var(--panel-w,340px);grid-template-rows:minmax(0,1fr) 8px var(--timeline-h,240px);min-height:0}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 8px var(--panel-w,400px);grid-template-rows:minmax(0,1fr) 8px var(--timeline-h,240px);min-height:0}
 #stage{grid-column:1;grid-row:1}
 #side{display:contents}
 #timeline{grid-column:1;grid-row:3}
@@ -50,7 +50,7 @@ body.review.listing{overflow:auto;height:auto;min-height:100vh;grid-template-row
 #learn[hidden]{display:none!important}
 .learn-bar{width:min(420px,80vw);height:10px;border-radius:999px;background:#241a55;overflow:hidden}
 .learn-bar i{display:block;height:100%;width:8%;background:var(--coral);transition:width .3s}
-#editor-panel{min-height:0;overflow:auto;border-left:1px solid var(--line);background:var(--navy);padding:12px}
+#editor-panel{min-height:0;overflow:hidden;border-left:1px solid var(--line);background:var(--navy);padding:12px}
 #render-video{position:fixed;right:18px;bottom:72px;z-index:36}
 body.review[data-phase=style] #top{display:none}
 body.review[data-phase=edit] #top{display:none}

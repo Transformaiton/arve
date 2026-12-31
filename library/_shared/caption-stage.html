@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Caption stage</title>
+<style>
+  html,body{margin:0;height:100%;background:#120c2e;overflow:hidden}
+  #frame{position:absolute;inset:0}
+  #frame img{width:100%;height:100%;object-fit:cover;display:block}
+  #cap{position:absolute;inset:0}
+  #error{position:absolute;inset:0;display:none;padding:16px;color:#FF786A;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap}
+</style>
+<div id="frame">
+  <img id="still" alt="" src="/api/arve/caption-still">
+  <div id="cap"></div>
+</div>
+<pre id="error"></pre>
+<script type="module">
+import {mountCaptions} from './captions.js';
+import {loadThemeFonts} from './loader.js';
+import {themePath} from './themes.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'modern';
+const styleId = params.get('style') || '';
+const at = Number(params.get('t') || 1.6);
+const still = document.getElementById('still');
+const cap = document.getElementById('cap');
+
+try {
+  await loadThemeFonts(theme);
+  const styles = (await import(`/library/${themePath(theme)}/captions/styles.js`)).styles;
+  const style = styles.find(item => item.id === styleId);
+  if (!style) throw Error(`No caption style ${styleId}`);
+  const words = (await (await fetch('/library/_shared/sample/words.json')).json()).words;
+  if (!still.complete) await new Promise((ok, bad) => {
+    still.addEventListener('load', ok, {once: true});
+    still.addEventListener('error', () => bad(Error('Could not load the caption sample.')), {once: true});
+  });
+  const handle = mountCaptions(cap, style, words);
+  handle.seek(at);
+  await document.fonts.ready;
+  window.__ready = true;
+} catch (error) {
+  const box = document.getElementById('error');
+  box.style.display = 'block';
+  box.textContent = String(error.stack || error);
+  window.__error = String(error);
+}
+</script>
+</html>
