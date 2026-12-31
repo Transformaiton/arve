@@ -6,6 +6,25 @@ import {join} from 'node:path';
 import {createDesktopShortcut, desktopDir, shortcutPath} from './desktop-shortcut.mjs';
 import {root} from './tools.mjs';
 
+test('npm install creates the desktop shortcut, so the first update from main can too', () => {
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts.postinstall, 'node pipeline/desktop-shortcut.mjs');
+  assert.equal(pkg.version, '0.1.2');
+});
+
+test('Windows shortcut uses the real Desktop, ARVE.lnk, the ARVE icon, and a hidden launcher', () => {
+  const ps1 = readFileSync(join(root, 'scripts', 'windows-shortcut.ps1'), 'utf8');
+  const vbs = readFileSync(join(root, 'scripts', 'open-arve.vbs'), 'utf8');
+  const shortcut = readFileSync(join(root, 'pipeline', 'desktop-shortcut.mjs'), 'utf8');
+  assert.match(shortcut, /GetFolderPath\('Desktop'\)/);
+  assert.match(ps1, /ARVE\.lnk/);
+  assert.match(ps1, /IconLocation/);
+  assert.match(ps1, /wscript\.exe/);
+  assert.match(vbs, /open-editor\.mjs/);
+  assert.match(vbs, /, 0, True\)/);
+  assert.equal(existsSync(join(root, 'arve', 'branding', 'icon.ico')), true);
+});
+
 test('desktopDir honours ARVE_DESKTOP_DIR', () => {
   const dir = mkdtempSync(join(tmpdir(), 'arve-desk-'));
   assert.equal(desktopDir({env: {ARVE_DESKTOP_DIR: dir}}), dir);

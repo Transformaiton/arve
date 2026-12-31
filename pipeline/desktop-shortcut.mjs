@@ -5,9 +5,11 @@
 import {spawnSync} from 'node:child_process';
 import {chmodSync, existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {root} from './tools.mjs';
+
+const repo = resolve(root);
 
 const WIN = process.platform === 'win32';
 const MAC = process.platform === 'darwin';
@@ -20,7 +22,7 @@ function run(command, args, extra = {}) {
 export function desktopDir({env = process.env, platform = process.platform, home = homedir()} = {}) {
   if (env.ARVE_DESKTOP_DIR) return env.ARVE_DESKTOP_DIR;
   if (platform === 'win32') {
-    const found = run('powershell.exe', ['-NoProfile', '-Command', "[Environment]::GetFolderPath('Desktop')"]);
+    const found = run('powershell.exe', ['-NoProfile', '-STA', '-Command', "[Environment]::GetFolderPath('Desktop')"]);
     const dir = (found.stdout || '').trim();
     if (found.status === 0 && dir) return dir;
     return join(home, 'Desktop');
@@ -40,16 +42,16 @@ export function shortcutPath(desktop = desktopDir()) {
 }
 
 function iconFile() {
-  const ico = join(root, 'arve', 'branding', 'icon.ico');
-  const png = join(root, 'arve', 'branding', 'icon-256.png');
-  const fallback = join(root, 'arve', 'branding', 'icon.png');
+  const ico = join(repo, 'arve', 'branding', 'icon.ico');
+  const png = join(repo, 'arve', 'branding', 'icon-256.png');
+  const fallback = join(repo, 'arve', 'branding', 'icon.png');
   if (WIN && existsSync(ico)) return ico;
   if (existsSync(png)) return png;
   return fallback;
 }
 
 function rememberNode() {
-  const cache = join(root, '.cache');
+  const cache = join(repo, '.cache');
   mkdirSync(cache, {recursive: true});
   writeFileSync(join(cache, 'node-path.txt'), process.execPath + '\n');
 }
@@ -66,8 +68,8 @@ function writeLinuxShortcut(desktop) {
     'Type=Application',
     'Name=ARVE',
     'Comment=Open the ARVE editor',
-    `Exec=${quoteDesktop(process.execPath)} ${quoteDesktop(join(root, 'pipeline', 'open-editor.mjs'))}`,
-    `Path=${root}`,
+    `Exec=${quoteDesktop(process.execPath)} ${quoteDesktop(join(repo, 'pipeline', 'open-editor.mjs'))}`,
+    `Path=${repo}`,
     `Icon=${iconFile()}`,
     'Terminal=false',
     'Categories=AudioVideo;',
@@ -91,10 +93,10 @@ function writeMacApp(desktop) {
   const launcher = join(macos, 'ARVE');
   writeFileSync(launcher, [
     '#!/bin/bash',
-    `cd ${JSON.stringify(root)} || exit 1`,
+    `cd ${JSON.stringify(repo)} || exit 1`,
     `NODE=${JSON.stringify(process.execPath)}`,
     'if [ ! -x "$NODE" ]; then NODE="$(command -v node)"; fi',
-    `exec "$NODE" ${JSON.stringify(join(root, 'pipeline', 'open-editor.mjs'))}`,
+    `exec "$NODE" ${JSON.stringify(join(repo, 'pipeline', 'open-editor.mjs'))}`,
     '',
   ].join('\n'));
   chmodSync(launcher, 0o755);
@@ -132,7 +134,7 @@ function writeMacIcon(resources) {
     ['icon-512.png', 'icon_512x512.png'],
   ];
   for (const [from, to] of sizes) {
-    const src = join(root, 'arve', 'branding', from);
+    const src = join(repo, 'arve', 'branding', from);
     if (existsSync(src)) run('cp', [src, join(iconset, to)]);
   }
   const icns = join(resources, 'ARVE.icns');
@@ -144,11 +146,14 @@ function writeMacIcon(resources) {
 
 function writeWindowsShortcut(desktop) {
   rememberNode();
-  const script = join(root, 'scripts', 'windows-shortcut.ps1');
-  const launcher = join(root, 'scripts', 'open-arve.vbs');
+  const script = join(repo, 'scripts', 'windows-shortcut.ps1');
+  const launcher = join(repo, 'scripts', 'open-arve.vbs');
+  const icon = iconFile();
+  if (!existsSync(icon)) throw Error(`ARVE icon is missing: ${icon}`);
+  if (!existsSync(launcher)) throw Error(`ARVE launcher is missing: ${launcher}`);
   const result = run('powershell.exe', [
-    '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script,
-    '-Repo', root, '-Desktop', desktop, '-Icon', iconFile(), '-Launcher', launcher,
+    '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', script,
+    '-Repo', repo, '-Desktop', desktop, '-Icon', icon, '-Launcher', launcher,
   ]);
   if (result.status !== 0) throw Error((result.stderr || result.stdout || 'Could not create the Windows desktop shortcut.').trim());
   return (result.stdout || '').trim() || shortcutPath(desktop);
