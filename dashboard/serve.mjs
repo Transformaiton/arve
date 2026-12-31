@@ -29,7 +29,7 @@
 //   POST   /api/projects/<name>/apply                     run `claude -p` to apply the open notes and re-make; log in out/apply.log (501 + prompt without Claude Code)
 // Everything that writes checks the request came from a page of this server, and project names are plain folder names.
 import {createServer} from 'node:http';
-import {execFile, spawn} from 'node:child_process';
+import {execFile, spawn, spawnSync} from 'node:child_process';
 import {createReadStream, statSync, readdirSync, existsSync, readFileSync, writeFileSync, mkdirSync, renameSync, appendFileSync, copyFileSync, rmSync, watch} from 'node:fs';
 import {dirname, extname, join, normalize, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -49,6 +49,10 @@ import {handleArveApi} from '../arve/server/routes.mjs';      // ARVE: /api/arve
 import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';      // ARVE: the connected CLI, or a note the open agent applies
 import {beginImport, deleteProject, importStatus, listFinished, looseVideos, prepareEdit, resumeIncompleteImports, setTheme} from '../pipeline/import-video.mjs';
 import {publicEngines, readEngines} from '../arve/engines/user-keys.mjs';
+import {enrichCliPath} from '../arve/providers/cli.mjs';
+import {applyRuntimePath} from '../arve/runtime/binaries.mjs';
+enrichCliPath();
+applyRuntimePath();
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const allowed = ['dashboard', 'gallery', 'library', 'pipeline', 'projects', 'style', 'arve'];   // ARVE: logo, shell and credits assets
@@ -160,7 +164,44 @@ function trimState(project) {
 }
 // A trim belongs to the sections it cuts: only those show as busy; every other section can be noted, changed and patched
 // meanwhile (pipeline/trim.mjs waits for sections mid-splice and keeps the footage and cut.mp4's record up to date).
+function mergeProjects(names) {
+  const files = names.map(name => {
+    if (!/^[a-z0-9-]+$/.test(name)) throw Error('Unknown video.');
+    const footage = join(root, 'projects', name, 'footage.mp4');
+    const source = join(root, 'projects', name, 'source.mp4');
+    const file = existsSync(footage) ? footage : source;
+    if (!existsSync(file)) throw Error(`${name} is not ready to merge yet.`);
+    return file;
+  });
+  const stamp = Date.now();
+  const list = join(root, 'projects', `.merge-${stamp}.txt`);
+  const out = join(root, 'projects', `.merge-${stamp}.mp4`);
+  writeFileSync(list, files.map(file => `file '${file.replaceAll('\\', '/').replaceAll("'", "'\\''")}'`).join('\n') + '\n');
+  const run = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-c:a', 'aac', '-movflags', '+faststart', out], {windowsHide: true, encoding: 'utf8'});
+  rmSync(list, {force: true});
+  if (run.status !== 0 || !existsSync(out)) throw Error((run.stderr || 'Could not merge those videos.').trim().slice(0, 300));
+  const job = beginImport(out, `merged-${stamp}.mp4`, 'modern', {consume: true});
+  return job;
+}
+function snapshotTrim(project) {
+  const dir = join(root, 'projects', project, 'edit', 'undo-last');
+  mkdirSync(dir, {recursive: true});
+  for (const rel of ['storyboard.json', 'words.json', 'faces.json', 'footage.mp4', 'edit/edl.json', 'edit/words.json', 'edit/clean.mp4', 'edit/trims.json', 'out/cut.mp4', 'review.json']) {
+    const from = join(root, 'projects', project, rel);
+    if (existsSync(from)) copyFileSync(from, join(dir, rel.replaceAll('/', '__')));
+  }
+}
+function restoreTrimSnapshot(project) {
+  const dir = join(root, 'projects', project, 'edit', 'undo-last');
+  if (!existsSync(dir)) throw Error('Nothing to undo yet.');
+  for (const rel of ['storyboard.json', 'words.json', 'faces.json', 'footage.mp4', 'edit/edl.json', 'edit/words.json', 'edit/clean.mp4', 'edit/trims.json', 'out/cut.mp4', 'review.json']) {
+    const from = join(dir, rel.replaceAll('/', '__'));
+    if (existsSync(from)) copyFileSync(from, join(root, 'projects', project, rel));
+  }
+  return {ok: true};
+}
 function startTrim(project, cut, round, id) {
+  snapshotTrim(project);
   if ((makes.get(project) && !makes.get(project).finished) || makeState(project)?.running) throw Error('The whole video is being made again right now: wait for it to finish, then trim.');
   if (applies.get(project) && !applies.get(project).finished) throw Error('Claude is re-making the whole video with your notes right now: wait for it to finish, then trim.');
   const sb = readStoryboard(project), touched = sectionsOf(sb, {words: readProjectJson(project, 'words.json')?.words ?? []}).filter(s => cut.some(([a, b]) => Math.min(a, b) < s.end - 1e-3 && Math.max(a, b) > s.start + 1e-3)).map(s => s.id);
@@ -656,6 +697,14 @@ function api(req, res, path) {
       sendJson(res, 202, job);
     }).catch(error => sendJson(res, 400, {error: error.message}));
   }
+  if (path === '/api/library/merge' && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    return body(req, res, 8000, ({projects} = {}) => {
+      if (!Array.isArray(projects) || projects.length < 2) return sendJson(res, 400, {error: 'Pick at least two videos to merge.'});
+      try { return sendJson(res, 202, mergeProjects(projects)); }
+      catch (error) { return sendJson(res, 400, {error: error.message}); }
+    });
+  }
   if (path === '/api/import/path' && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     return body(req, res, 4000, ({path: file, theme} = {}) => {
@@ -679,13 +728,23 @@ function api(req, res, path) {
   if (overlayPath && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     const project = overlayPath[1];
-    return body(req, res, 4000, ({piece, theme, start, end} = {}) => {
-      if (!piece || typeof piece !== 'string') return sendJson(res, 400, {error: 'Pick an item to drag.'});
+    return body(req, res, 4000, ({piece, theme, start, end, kind, id, name} = {}) => {
       const file = join(root, 'projects', project, 'storyboard.json');
       const story = JSON.parse(readFileSync(file, 'utf8'));
-      story.overlays = [...(story.overlays || []), {piece, theme: theme || story.theme, start: Number(start) || 0, end: Number(end) || (Number(start) || 0) + 1}];
+      const from = Number(start) || 0, to = Number(end) || from + 1;
+      const effectName = id || String(piece || '').split('/').pop();
+      if (kind === 'effects' || String(piece || '').startsWith('effects/')) {
+        if (!effectName) return sendJson(res, 400, {error: 'Pick an effect to drag.'});
+        story.effects = [...(story.effects || []), {name: effectName, at: from, seconds: Math.max(0.3, to - from), where: 'all', amount: 1, theme: theme || story.theme}];
+      } else if (kind === 'transitions' || String(piece || '').startsWith('transitions/')) {
+        if (!effectName) return sendJson(res, 400, {error: 'Pick a transition to drag.'});
+        story.transitions = [...(story.transitions || []), {name: effectName, at: from, seconds: Math.min(0.8, Math.max(0.3, to - from)), theme: theme || story.theme}];
+      } else {
+        if (!piece || typeof piece !== 'string') return sendJson(res, 400, {error: 'Pick an item to drag.'});
+        story.overlays = [...(story.overlays || []), {piece, theme: theme || story.theme, start: from, end: to, name: name || undefined}];
+      }
       writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
-      sendJson(res, 200, {overlays: story.overlays});
+      sendJson(res, 200, {overlays: story.overlays, effects: story.effects, transitions: story.transitions});
     });
   }
   const overlayEditPath = /^\/api\/projects\/([a-z0-9-]+)\/overlay-edit$/.exec(path);
@@ -743,6 +802,26 @@ function api(req, res, path) {
       writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
       sendJson(res, 200, {sections});
     });
+  }
+  const themeReset = /^\/api\/projects\/([a-z0-9-]+)\/theme-reset$/.exec(path);
+  if (themeReset && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    const file = join(root, 'projects', themeReset[1], 'storyboard.json');
+    if (!existsSync(file)) return sendJson(res, 404, {error: 'No such project.'});
+    const story = JSON.parse(readFileSync(file, 'utf8'));
+    story.styleChosen = false;
+    story.overlays = [];
+    story.effects = [];
+    story.transitions = [];
+    delete story.sceneThemes;
+    writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+    return sendJson(res, 200, {ok: true});
+  }
+  const undoLast = /^\/api\/projects\/([a-z0-9-]+)\/undo-last$/.exec(path);
+  if (undoLast && req.method === 'POST') {
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    try { return sendJson(res, 200, restoreTrimSnapshot(undoLast[1])); }
+    catch (error) { return sendJson(res, 400, {error: error.message}); }
   }
   const themePath = /^\/api\/projects\/([a-z0-9-]+)\/theme$/.exec(path);
   if (themePath && req.method === 'POST') {

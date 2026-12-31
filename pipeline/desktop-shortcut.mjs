@@ -168,6 +168,11 @@ export function createDesktopShortcut({desktop = desktopDir()} = {}) {
   else if (MAC) path = writeMacApp(desktop);
   else path = writeLinuxShortcut(desktop);
   if (!existsSync(path)) throw Error(`The desktop shortcut was not created at ${path}`);
+  if (WIN) {
+    for (const extra of [join(homedir(), 'Desktop'), join(homedir(), 'OneDrive', 'Desktop')]) {
+      if (extra !== desktop && existsSync(extra)) writeWindowsShortcut(extra);
+    }
+  }
   return {path, desktop};
 }
 

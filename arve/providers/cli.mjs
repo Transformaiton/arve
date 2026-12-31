@@ -2,8 +2,30 @@
 // ARVE starts it, passes the chat, and shows the reply. A website login is not
 // enough: the CLI has to be installed and signed in on this computer.
 import {spawn, spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {homedir} from 'node:os';
+import {delimiter, join} from 'node:path';
 import {root} from '../../pipeline/tools.mjs';
 import {cliPrompt} from './prompt.mjs';
+
+function extraBinDirs() {
+  const home = homedir();
+  return [
+    join(home, '.grok', 'bin'),
+    join(home, '.local', 'bin'),
+    join(process.env.APPDATA || '', 'npm'),
+    join(process.env.LOCALAPPDATA || '', 'Programs', 'nodejs'),
+  ].filter(dir => dir && existsSync(dir));
+}
+
+export function enrichCliPath(env = process.env) {
+  const extra = extraBinDirs();
+  const current = env.PATH || env.Path || '';
+  const next = [...extra, current].filter(Boolean).join(delimiter);
+  env.PATH = next;
+  if (process.platform === 'win32') env.Path = next;
+  return env;
+}
 
 export const CLI_PROVIDERS = [
   {
@@ -51,16 +73,44 @@ export const CLI_PROVIDERS = [
   },
 ];
 
-const which = command => spawnSync(process.platform === 'win32' ? 'where' : 'which', [command], {encoding: 'utf8', windowsHide: true});
+const which = command => spawnSync(process.platform === 'win32' ? 'where' : 'which', [command], {encoding: 'utf8', windowsHide: true, env: enrichCliPath({...process.env})});
 
 export function commandExists(command) {
-  return which(command).status === 0;
+  enrichCliPath();
+  if (which(command).status === 0) return true;
+  const names = process.platform === 'win32' ? [`${command}.exe`, `${command}.cmd`, command] : [command];
+  return extraBinDirs().some(dir => names.some(name => existsSync(join(dir, name))));
+}
+
+export function resolveCommand(command) {
+  enrichCliPath();
+  const found = which(command);
+  const hits = found.status === 0 ? found.stdout.split(/\r?\n/).map(line => line.trim()).filter(Boolean) : [];
+  if (process.platform === 'win32') {
+    const ranked = [...hits].sort((a, b) => Number(/\.cmd$/i.test(b)) - Number(/\.cmd$/i.test(a)) || Number(/\.exe$/i.test(b)) - Number(/\.exe$/i.test(a)));
+    if (ranked[0]) return ranked[0];
+  } else if (hits[0]) return hits[0];
+  const names = process.platform === 'win32' ? [`${command}.cmd`, `${command}.exe`, command] : [command];
+  for (const dir of extraBinDirs()) for (const name of names) {
+    const file = join(dir, name);
+    if (existsSync(file)) return file;
+  }
+  return command;
+}
+
+export function spawnCli(command, args, options = {}) {
+  const resolved = resolveCommand(command);
+  const env = enrichCliPath({...(options.env || process.env)});
+  if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(resolved)) {
+    return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', resolved, ...args], {...options, env, windowsHide: true});
+  }
+  return spawn(resolved, args, {...options, env, windowsHide: true});
 }
 
 /** Run a CLI and return its text. Rejects when the program is missing or exits with no output. */
 export function runCli({command, args, cwd = root, env = process.env, timeoutMs = 600000}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {cwd, env, windowsHide: true});
+    const child = spawnCli(command, args, {cwd, env});
     let out = '', err = '';
     const take = (soFar, chunk) => (soFar + String(chunk)).slice(-200000);
     child.stdout?.on('data', chunk => { out = take(out, chunk); });

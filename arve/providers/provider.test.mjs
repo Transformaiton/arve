@@ -73,3 +73,19 @@ test('settings keep the key on disk and hide it from the page', () => {
   assert.equal(JSON.stringify(shown).includes('sk-live'), false);
   delete process.env.ARVE_SETTINGS;
 });
+
+test('tour flags stay on disk and reach the page', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'arve-tour-')), 'arve.json');
+  process.env.ARVE_SETTINGS = file;
+  writeSettings({provider: 'grok-cli', onboarded: true, tourHomeDone: true, tourReviewDone: false, tourStoryboardDone: true, models: {}, higgsfield: {}});
+  const stored = readSettings();
+  assert.equal(stored.tourHomeDone, true);
+  assert.equal(stored.tourReviewDone, false);
+  assert.equal(stored.tourStoryboardDone, true);
+  const shown = publicSettings(stored);
+  assert.equal(shown.tourHomeDone, true);
+  assert.equal(shown.tourReviewDone, false);
+  writeSettings({...stored, provider: 'grok-cli'});
+  assert.equal(readSettings().tourHomeDone, true);
+  delete process.env.ARVE_SETTINGS;
+});

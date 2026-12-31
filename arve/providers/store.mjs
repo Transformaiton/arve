@@ -14,10 +14,14 @@ export const DEFAULT_MODELS = {
 
 const DEFAULTS = {
   onboarded: false,
+  tourHomeDone: false,
+  tourReviewDone: false,
+  tourStoryboardDone: false,
   provider: 'claude-cli',
   agent: '',
   keys: {},
   models: {...DEFAULT_MODELS},
+  efforts: {},
   higgsfield: {keyId: '', secret: '', model: 'bytedance/seedance-2.5/text-to-video'},
 };
 
@@ -30,10 +34,14 @@ export function readSettings() {
   try { parsed = JSON.parse(readFileSync(settingsFile(), 'utf8')); } catch { /* first run */ }
   return {
     onboarded: Boolean(parsed.onboarded),
+    tourHomeDone: Boolean(parsed.tourHomeDone),
+    tourReviewDone: Boolean(parsed.tourReviewDone),
+    tourStoryboardDone: Boolean(parsed.tourStoryboardDone),
     provider: typeof parsed.provider === 'string' ? parsed.provider : DEFAULTS.provider,
     agent: typeof parsed.agent === 'string' ? parsed.agent : DEFAULTS.agent,
     keys: {...DEFAULTS.keys, ...(parsed.keys ?? {})},
     models: {...DEFAULT_MODELS, ...(parsed.models ?? {})},
+    efforts: {...(parsed.efforts ?? {})},
     higgsfield: {...DEFAULTS.higgsfield, ...(parsed.higgsfield ?? {})},
   };
 }
@@ -43,10 +51,14 @@ export function writeSettings(next) {
   mkdirSync(dirname(file), {recursive: true});
   const safe = {
     onboarded: Boolean(next.onboarded),
+    tourHomeDone: Boolean(next.tourHomeDone),
+    tourReviewDone: Boolean(next.tourReviewDone),
+    tourStoryboardDone: Boolean(next.tourStoryboardDone),
     provider: String(next.provider || DEFAULTS.provider),
     agent: typeof next.agent === 'string' ? next.agent : DEFAULTS.agent,
     keys: next.keys ?? {},
     models: {...DEFAULT_MODELS, ...(next.models ?? {})},
+    efforts: {...(next.efforts ?? {})},
     higgsfield: {...DEFAULTS.higgsfield, ...(next.higgsfield ?? {})},
   };
   writeFileSync(file, JSON.stringify(safe, null, 2) + '\n', {mode: 0o600});
@@ -66,10 +78,14 @@ export function publicSettings(settings = readSettings()) {
   const field = settings.higgsfield ?? {};
   return {
     onboarded: settings.onboarded,
+    tourHomeDone: Boolean(settings.tourHomeDone),
+    tourReviewDone: Boolean(settings.tourReviewDone),
+    tourStoryboardDone: Boolean(settings.tourStoryboardDone),
     provider: settings.provider,
     agent: settings.agent || '',
     keys,
     models: settings.models,
+    efforts: settings.efforts || {},
     higgsfield: {
       set: Boolean(field.keyId && field.secret),
       keyIdLast4: last4(field.keyId),

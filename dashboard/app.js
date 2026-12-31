@@ -156,8 +156,10 @@ function voiceCard(item) {
 const sections = document.getElementById('sections');
 const tabs = document.getElementById('tabs');
 const chipBar = document.getElementById('chips');
-const state = {query: '', group: null, tab: catalogs[0]?.id};
+const state = {query: '', group: null, tab: catalogs[0]?.id, shown: 5};
 let currentCards = [];
+let pendingItems = [];
+let loadMore = null;
 
 function cardFor(catalog, item, sampleText) {
   const card = {effects: () => effectCard(item), transitions: () => effectCard(item, 'transitions'), moments: () => effectCard(item, 'moments'), captions: () => captionCard(item), voiceover: () => voiceCard(item),
@@ -170,32 +172,59 @@ function cardFor(catalog, item, sampleText) {
 
 function showTab(id) {
   state.tab = id;
-  state.group = null;
+  state.shown = 5;
   const catalog = byId[id];
   if (!catalog) return;
   for (const button of tabs.children) button.setAttribute('aria-pressed', String(button.dataset.tab === id));
   const counts = new Map();
   for (const item of catalog.items) if (item.group) counts.set(item.group, (counts.get(item.group) || 0) + 1);
-  const groups = ['All', ...(catalog.groups ?? []).filter(group => counts.get(group))];
-  chipBar.replaceChildren(...groups.map(group => h('button', {class: 'chip', 'aria-pressed': String(group === 'All'), onclick: event => {
+  const first = (catalog.groups ?? []).find(group => counts.get(group)) || null;
+  state.group = first;
+  const groups = [...(catalog.groups ?? []).filter(group => counts.get(group)), 'All'];
+  chipBar.replaceChildren(...groups.map(group => h('button', {class: 'chip', 'aria-pressed': String(group === (first || 'All')), onclick: event => {
     state.group = group === 'All' ? null : group;
+    state.shown = 5;
     for (const chip of chipBar.children) chip.setAttribute('aria-pressed', String(chip === event.currentTarget));
-    applyFilter();
+    drawVisible();
   }}, group)));
   let sampleText = 'Five ways to make money';
-  currentCards = catalog.items.map(item => cardFor(catalog, item, sampleText));
-  const grid = h('div', {class: 'grid'}, currentCards);
+  pendingItems = catalog.items;
+  currentCards = [];
+  const grid = h('div', {class: 'grid', id: 'piece-grid'});
+  loadMore = h('button', {type: 'button', class: 'chip', id: 'load-more', onclick: () => { state.shown += 5; drawVisible(); }}, 'Load more');
   const section = h('section', {id: catalog.id},
     h('header', {}, h('h2', {}, catalog.title), h('span', {class: 'count', id: 'tab-count'})),
     h('p', {class: 'summary'}, catalog.summary),
+    h('p', {class: 'edit-loading', id: 'styles-loading'}, 'LOADING'),
     catalog.id === 'fonts' && h('div', {class: 'tryout'}, h('label', {for: 'font-sample'}, 'Sample text'), h('input', {id: 'font-sample', value: sampleText, oninput: event => {
       sampleText = event.target.value || 'Five ways to make money';
       for (const card of currentCards) if (card.specimen) card.specimen.textContent = sampleText;
     }})),
-    grid);
+    grid,
+    loadMore);
   sections.replaceChildren(section);
+  drawVisible(sampleText);
+}
+
+function drawVisible(sampleText = 'Five ways to make money') {
+  const catalog = byId[state.tab];
+  const grid = document.getElementById('piece-grid');
+  const loading = document.getElementById('styles-loading');
+  if (!catalog || !grid) return;
+  if (loading) loading.hidden = false;
+  const matched = pendingItems.filter(item => {
+    const search = [item.id, item.name, item.family, item.group, item.description, item.note, item.voice].filter(Boolean).join(' ').toLowerCase();
+    return (!state.query || search.includes(state.query)) && (!state.group || item.group === state.group);
+  });
+  const slice = matched.slice(0, state.shown);
+  currentCards = slice.map(item => cardFor(catalog, item, sampleText));
+  grid.replaceChildren(...currentCards);
   for (const card of currentCards) if (card.activate) io.observe(card);
-  applyFilter();
+  if (loadMore) loadMore.hidden = slice.length >= matched.length;
+  const count = document.getElementById('tab-count');
+  if (count) count.textContent = `${slice.length} of ${matched.length} pieces`;
+  document.getElementById('empty').hidden = matched.length > 0;
+  if (loading) loading.hidden = true;
 }
 
 tabs.append(...catalogs.map(catalog => h('button', {type: 'button', 'data-tab': catalog.id, 'aria-pressed': 'false', onclick: () => showTab(catalog.id)}, `${catalog.title} (${catalog.items.length})`)));
@@ -209,19 +238,28 @@ fetch('/api/arve/styles').then(r => r.json()).then(data => {
   host.append(h('p', {}, 'Styles you learned: ' + data.styles.map(style => style.name).join(', ')));
 }).catch(() => {});
 
-function applyFilter() {
-  let n = 0;
-  for (const card of currentCards) {
-    const ok = (!state.query || card.dataset.search.includes(state.query)) && (!state.group || card.dataset.group === state.group);
-    card.hidden = !ok;
-    if (ok) n += 1;
-  }
-  const count = document.getElementById('tab-count');
-  if (count) count.textContent = `${n} pieces`;
-  document.getElementById('empty').hidden = n > 0;
-}
-document.getElementById('search').addEventListener('input', event => { state.query = event.target.value.trim().toLowerCase(); applyFilter(); });
+function applyFilter() { drawVisible(); }
+document.getElementById('search').addEventListener('input', event => { state.query = event.target.value.trim().toLowerCase(); state.shown = 5; applyFilter(); });
+document.getElementById('learn-style')?.addEventListener('click', async () => {
+  const url = window.prompt('Paste an Instagram, TikTok, or YouTube Shorts link');
+  if (!url) return;
+  const name = window.prompt('Name this editing style');
+  if (!name) return;
+  const tally = document.getElementById('tally');
+  if (tally) tally.textContent = 'LOADING';
+  const response = await fetch('/api/arve/styles', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({url, name})});
+  const body = await response.json().catch(() => ({}));
+  if (tally) tally.textContent = response.ok ? `Saved “${body.name}”.` : (body.error || 'Could not learn that style.');
+});
 showTab(byId.overlays ? 'overlays' : catalogs[0].id);
+setTimeout(() => {
+  for (const catalog of catalogs) {
+    if (catalog.id === state.tab) continue;
+    for (const item of catalog.items.slice(0, 8)) {
+      if (item.src) { const warm = new Image(); warm.src = `/api/arve/effect-thumb?theme=${encodeURIComponent(THEME)}&id=${encodeURIComponent(item.id)}`; }
+    }
+  }
+}, 1200);
 
 // ---------- detail view ----------
 const modal = document.getElementById('modal'), stage = document.getElementById('modal-stage'), info = document.getElementById('modal-info');

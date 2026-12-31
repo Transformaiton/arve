@@ -10,6 +10,9 @@
   --side:248px;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
+.card[hidden]{display:none!important}
+.edit-loading{margin:8px 0;font:750 12px/1 "Dash Text",sans-serif;letter-spacing:.12em;color:var(--accent)}
 html{scroll-behavior:smooth;scroll-padding-top:20px}
 body{margin:0;background:radial-gradient(1100px 520px at 12% -8%,#3a1a9a40,transparent 70%),radial-gradient(900px 480px at 100% 0%,#0d4fd02e,transparent 70%),radial-gradient(800px 600px at 60% 110%,#b0179a1f,transparent 70%),var(--ink);background-attachment:fixed;color:var(--cream);font:15px/1.55 "Dash Text",system-ui,sans-serif}
 code,.mono{font-family:"Dash Mono",ui-monospace,monospace;font-size:.88em}

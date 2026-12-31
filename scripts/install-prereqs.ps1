@@ -54,6 +54,18 @@ if (-not (Have 'uv')) {
     try { irm https://astral.sh/uv/install.ps1 | iex } catch { Write-Output "FAIL  uv installer  $_"; $script:failed = $true }
   }
 }
+if (-not (Have 'codex')) {
+  Write-Output '… npm install -g @openai/codex'
+  & npm install -g @openai/codex
+}
+if (-not (Have 'grok')) {
+  Write-Output '… Grok CLI installer'
+  $grokInstaller = Join-Path $env:TEMP 'grok-cli-install.ps1'
+  try {
+    Invoke-WebRequest -Uri 'https://x.ai/cli/install.ps1' -OutFile $grokInstaller
+    powershell -NoProfile -ExecutionPolicy Bypass -File $grokInstaller
+  } catch { Write-Output "FAIL  Grok CLI installer  $_"; $script:failed = $true }
+}
 
 if (Have 'git') { & git lfs install --skip-repo 2>$null | Out-Null }
 

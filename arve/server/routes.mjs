@@ -124,14 +124,22 @@ export async function handleArveApi(req, res, path) {
       if (body.models && typeof body.models === 'object') {
         for (const [id, value] of Object.entries(body.models)) if (typeof value === 'string' && value.trim()) models[id] = value.trim();
       }
+      const efforts = {...(current.efforts || {})};
+      if (body.efforts && typeof body.efforts === 'object') {
+        for (const [id, value] of Object.entries(body.efforts)) if (typeof value === 'string' && value.trim()) efforts[id] = value.trim();
+      }
       const provider = typeof body.provider === 'string' && findProvider(body.provider) ? body.provider : current.provider;
       const next = writeSettings({
         ...current,
         provider,
         keys,
         models,
+        efforts,
         higgsfield,
         onboarded: body.onboarded === undefined ? current.onboarded : Boolean(body.onboarded),
+        tourHomeDone: body.tourHomeDone === undefined ? current.tourHomeDone : Boolean(body.tourHomeDone),
+        tourReviewDone: body.tourReviewDone === undefined ? current.tourReviewDone : Boolean(body.tourReviewDone),
+        tourStoryboardDone: body.tourStoryboardDone === undefined ? current.tourStoryboardDone : Boolean(body.tourStoryboardDone),
       });
       return send(res, 200, {settings: publicSettings(next), providers: allProviders().map(item => describeProvider(item, next))});
     }

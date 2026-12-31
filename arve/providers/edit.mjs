@@ -4,7 +4,7 @@
 import {spawn} from 'node:child_process';
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {CLI_PROVIDERS, commandExists} from './cli.mjs';
+import {CLI_PROVIDERS, commandExists, spawnCli} from './cli.mjs';
 import {findProvider} from './index.mjs';
 import {readSettings} from './store.mjs';
 import {root} from '../../pipeline/tools.mjs';
@@ -25,7 +25,21 @@ export function editorCommand(task) {
   const command = provider.command();
   if (!commandExists(command)) throw fail(`${provider.label} is not installed. ${provider.login}`, {status: 501, prompt: task});
   const prompt = `${provider.editGuide}\n\n${task}`;
-  return {command, args: provider.editArgs(prompt), label: provider.label, format: provider.editFormat || 'text'};
+  const settings = readSettings();
+  const args = [...provider.editArgs(prompt)];
+  const model = settings.models?.[provider.id];
+  const effort = settings.efforts?.[provider.id];
+  if (provider.id === 'claude-cli') {
+    if (model) args.push('--model', model);
+    if (effort) args.push('--effort', effort);
+  } else if (provider.id === 'codex-cli') {
+    if (model) args.splice(args.length - 1, 0, '--model', model);
+    if (effort) args.splice(args.length - 1, 0, '-c', `model_reasoning_effort="${effort}"`);
+  } else if (provider.id === 'grok-cli') {
+    if (model) args.push('--model', model);
+    if (effort) args.push('--effort', effort);
+  }
+  return {command, args, label: provider.label, format: provider.editFormat || 'text'};
 }
 
 function narrateLine(format, line, say) {
@@ -84,7 +98,7 @@ export function planEdit(task, project, rootDir = root) {
 /** Spawn the selected CLI in the repo. The caller owns the close handler. */
 export function spawnEditor(task) {
   const spec = editorCommand(task);
-  const child = spawn(spec.command, spec.args, {cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+  const child = spawnCli(spec.command, spec.args, {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
   return {...spec, child};
 }
 

@@ -27,7 +27,12 @@ function row(video) {
   const label = document.createElement('span');
   label.textContent = video.state === 'preparing' ? (video.step || 'Learning the video…') : video.state === 'failed' ? (video.error || 'Could not prepare') : 'Open timeline';
   small.append(label);
-  a.append(thumb, title, small);
+  const pick = document.createElement('input');
+  pick.type = 'checkbox';
+  pick.className = 'vid-pick';
+  pick.dataset.project = video.name;
+  pick.addEventListener('click', event => event.stopPropagation());
+  a.append(pick, thumb, title, small);
   if (!ready) a.addEventListener('click', event => event.preventDefault());
   const remove = document.createElement('button');
   remove.type = 'button';
@@ -121,15 +126,29 @@ document.getElementById('generate')?.addEventListener('submit', async event => {
 
 document.getElementById('import-video').addEventListener('click', () => file.click());
 file.addEventListener('change', async () => {
-  const picked = file.files?.[0];
-  if (!picked) return;
-  status.textContent = `Copying ${picked.name}…`;
-  const response = await fetch('/api/import', {method: 'POST', headers: {'content-type': 'application/octet-stream', 'x-filename': picked.name}, body: picked});
-  const body = await response.json().catch(() => ({}));
+  const picked = [...(file.files || [])];
+  if (!picked.length) return;
+  status.textContent = 'LOADING';
+  let last = null;
+  for (const item of picked) {
+    status.textContent = `Copying ${item.name}…`;
+    const response = await fetch('/api/import', {method: 'POST', headers: {'content-type': 'application/octet-stream', 'x-filename': item.name}, body: item});
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) { status.textContent = body.error || `Could not import ${item.name}.`; file.value = ''; return; }
+    last = body;
+  }
   file.value = '';
-  if (!response.ok) { status.textContent = body.error || 'Could not import that video.'; return; }
-  status.textContent = `${picked.name} is in your library.`;
-  if (body.project) location.href = timelineHref(body.project);
+  status.textContent = picked.length === 1 ? `${picked[0].name} is in your library.` : `${picked.length} videos are in your library. Select them and press Merge selected.`;
+  if (picked.length === 1 && last?.project) location.href = timelineHref(last.project);
   else load().catch(() => {});
+});
+document.getElementById('merge-videos')?.addEventListener('click', async () => {
+  const projects = [...document.querySelectorAll('.vid-pick:checked')].map(box => box.dataset.project);
+  if (projects.length < 2) { status.textContent = 'Select at least two videos, then press Merge selected.'; return; }
+  status.textContent = 'LOADING';
+  const response = await fetch('/api/library/merge', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({projects})});
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) { status.textContent = body.error || 'Could not merge those videos.'; return; }
+  if (body.project) location.href = timelineHref(body.project);
 });
 load().catch(() => { library.replaceChildren(empty('Could not load your videos.')); });

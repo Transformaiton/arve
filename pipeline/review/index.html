@@ -17,8 +17,11 @@
   <span id="counts" hidden></span>
   <label class="field" id="version-field" hidden>Watching <select id="version" aria-label="Which version to watch"></select></label>
   <span id="older" hidden></span>
+  <button id="reset-style" class="quiet" hidden title="Take the style off and start this video over">Reset</button>
+  <button id="undo-edit" class="quiet" title="Undo the last cut or change">Undo</button>
   <button id="remake" class="remake" hidden title="Your AI applies every open note and makes a new version (this one is kept)">Make a new version</button>
-  <button id="finish" class="finish" hidden title="Happy with it? Saves this version as your final video and downloads it">Finish video ✓</button>
+  <button id="finish" class="finish" hidden title="Open the render page: review every scene, leave notes, then render">RENDER</button>
+  <button id="render-video" class="primary" hidden>Render video</button>
   <span id="final" class="final-badge" hidden><b>✓ Finished</b><a id="final-dl" class="dl" href="#" download>Download video ↓</a><button id="reopen" title="Take it back to editing">Keep editing</button></span>
   <a class="link" id="draft-link" href="/pipeline/draft/" hidden>Rough draft →</a>
   <a class="link" id="all-link" href="/pipeline/review/" hidden>All projects</a>
@@ -37,7 +40,15 @@
   <p id="learn-step">Preparing the picture, finding the face, transcribing, and dividing into scenes.</p>
   <div class="learn-bar"><i id="learn-fill"></i></div>
 </aside>
-<button type="button" id="render-video" class="primary" hidden>Render</button>
+<div id="render-page" hidden>
+  <header><b>Render</b><button type="button" id="render-close">Close</button></header>
+  <p>Stop on any scene, say what should change, then send every note to your AI at once. Example: add a dog from 2.0s to 5.0s, then it leaves.</p>
+  <ol id="render-scenes"></ol>
+  <div class="render-actions">
+    <button type="button" id="render-apply" class="primary">Apply notes to every scene</button>
+    <button type="button" id="render-make" class="primary">Render video</button>
+  </div>
+</div>
 
 <div id="app" hidden>
   <div id="stage">
@@ -84,7 +95,7 @@
       <div class="toolbar">
         <span class="eyebrow">Timeline</span>
         <button id="range-mode" aria-pressed="false" title="Drag on the timeline to select any range (or hold shift and drag)">Mark range</button>
-        <span id="trim-tools"><button type="button" id="cut-range" title="Cut the marked range out of the video">Cut</button><button type="button" id="trim-head" title="Trim from the start of this scene up to the playhead">Trim start</button><button type="button" id="trim-tail" title="Trim from the playhead to the end of this scene">Trim end</button><button type="button" id="split-scene" title="Divide this scene at the playhead">Divide</button></span>
+        <span id="trim-tools"><button type="button" id="split-scene" title="Split the scene at the playhead, like CapCut">Split</button><button type="button" id="trim-head" title="Delete from the start of this scene up to the playhead">Delete left</button><button type="button" id="trim-tail" title="Delete from the playhead to the end of this scene">Delete right</button><button type="button" id="cut-range" title="Delete the marked range">Delete selection</button><button type="button" id="undo-cut" title="Undo the last cut">Undo</button></span>
         <span id="trimbar" hidden><span id="trim-sum"></span><button id="trim-apply" class="primary" title="Cut these out of the video now (a few seconds). Every graphic stays on its word; nothing is re-made.">Apply trims</button><button id="trim-reset" class="quiet">Undo</button></span>
         <span id="trim-status" hidden></span>
         <span class="hint" id="keys">Click a section · shift-drag any range · double-click an item · space · ←/→ frame · ↑/↓ section · M mark · L loop</span>
@@ -99,6 +110,8 @@
       </div>
     </div>
   </div>
+  <div id="split-x" title="Drag to resize the styles panel"></div>
+  <div id="split-y" title="Drag to resize the timeline"></div>
   <aside id="editor-panel" class="edit-panel" hidden aria-label="Styles and effects"></aside>
 </div>
 <div id="toast" hidden></div>

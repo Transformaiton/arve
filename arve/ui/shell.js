@@ -1,5 +1,6 @@
 // ARVE's guide, chat and settings. Injected into every page the editor serves.
 // The page is plain HTML from the contentskills server; this file is the product.
+import {maybeStartTour, replayTour} from './tour.js';
 
 const h = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
@@ -58,11 +59,16 @@ async function save(patch) {
 }
 
 function choiceList() {
-  return h('div', {class: 'arve-choices'}, ...state.data.providers.map(provider => h('button', {
-    type: 'button',
-    class: `arve-choice${provider.id === state.data.settings.provider ? ' on' : ''}`,
-    onclick: async () => { await save({provider: provider.id}); redraw(); },
-  }, h('b', {}, provider.label), h('small', {}, provider.detail))));
+  return h('div', {class: 'arve-choices'}, ...state.data.providers.map(provider => h('div', {class: `arve-choice${provider.id === state.data.settings.provider ? ' on' : ''}`},
+    h('button', {type: 'button', class: 'arve-choice-pick', onclick: async () => { await save({provider: provider.id}); redraw(); }},
+      h('b', {}, provider.label), h('small', {}, provider.available ? provider.detail : `${provider.detail} Not connected yet.`)),
+    h('button', {type: 'button', class: 'arve-btn ghost', onclick: async event => {
+      event.stopPropagation();
+      const status = document.getElementById('arve-test-status');
+      if (status) status.textContent = `Testing ${provider.label}…`;
+      const probe = await (await fetch('/api/arve/providers/test', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id: provider.id})})).json();
+      if (status) status.textContent = `${provider.label}: ${probe.detail || (probe.ok ? 'Connected.' : 'Not connected.')}`;
+    }}, 'Test'))));
 }
 
 function keyFields() {
@@ -75,9 +81,15 @@ function keyFields() {
 
 function modelField() {
   const provider = selected();
-  if (!provider || provider.kind !== 'api') return null;
-  return h('label', {class: 'arve-field'}, 'Model',
-    h('input', {type: 'text', value: provider.model || '', 'data-model': provider.id, spellcheck: 'false'}));
+  if (!provider) return null;
+  const model = state.data.settings.models?.[provider.id] || provider.model || '';
+  const effort = state.data.settings.efforts?.[provider.id] || '';
+  return h('div', {},
+    h('label', {class: 'arve-field'}, 'Model',
+      h('input', {type: 'text', value: model, 'data-model': provider.id, spellcheck: 'false', placeholder: provider.kind === 'cli' ? 'e.g. opus, sonnet, or the model id' : ''})),
+    provider.kind === 'cli' ? h('label', {class: 'arve-field'}, 'Effort',
+      h('select', {'data-effort': provider.id},
+        ...['', 'low', 'medium', 'high', 'max'].map(level => h('option', {value: level, selected: effort === level || null}, level || 'Default')))) : null);
 }
 
 function enginePayload(root) {
@@ -96,8 +108,10 @@ function enginePayload(root) {
 async function collectAndSave(root, extra = {}) {
   const keys = {}, models = {};
   root.querySelectorAll('[data-key]').forEach(input => { if (input.value.trim()) keys[input.dataset.key] = input.value.trim(); });
+  const efforts = {};
   root.querySelectorAll('[data-model]').forEach(input => { if (input.value.trim()) models[input.dataset.model] = input.value.trim(); });
-  await save({keys, models, ...extra});
+  root.querySelectorAll('[data-effort]').forEach(input => { if (input.value.trim()) efforts[input.dataset.effort] = input.value.trim(); });
+  await save({keys, models, efforts, ...extra});
   const engines = enginePayload(root);
   if (!engines) return;
   const response = await fetch('/api/arve/engines', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(engines)});
@@ -295,7 +309,7 @@ function showOnboarding() {
     h('div', {class: 'arve-steps'}, ...list.map((_, index) => h('i', {class: index <= state.step ? 'on' : ''}))),
     h('div', {class: 'body'}, step.body()),
     h('div', {class: 'arve-row'},
-      steps()[state.step]?.title === 'Editing tools' ? null : h('button', {type: 'button', class: 'arve-btn ghost', onclick: async () => { await save({onboarded: true}); closeLayer(); }}, 'Skip'),
+      steps()[state.step]?.title === 'Editing tools' ? null : h('button', {type: 'button', class: 'arve-btn ghost', onclick: async () => { await save({onboarded: true}); closeLayer(); maybeStartTour(state.data.settings, {onSaved: applySettings}); }}, 'Skip'),
       state.step ? h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => { state.step -= 1; showOnboarding(); }}, 'Back') : null,
       h('button', {type: 'button', class: 'arve-btn', onclick: onNext, disabled: step?.title === 'Editing tools' && !state.toolsReady}, state.step === steps().length - 1 ? 'Start editing' : 'Next'),
     ),
@@ -320,6 +334,7 @@ async function onNext() {
     await save({onboarded: true});
     closeLayer();
     if (state.pendingVideo) openChat(`Edit this video: ${state.pendingVideo}`);
+    else maybeStartTour(state.data.settings, {onSaved: applySettings});
     return;
   }
   state.step += 1;
@@ -341,6 +356,7 @@ function showSettings() {
       h('h2', {}, 'AI video'),
       engineFields(),
       h('button', {type: 'button', class: 'arve-btn ghost', onclick: showCredits}, 'Credits'),
+      h('button', {type: 'button', class: 'arve-btn ghost', onclick: () => { closeLayer(); replayTour({onSaved: applySettings}); }}, 'Take the tour'),
     ),
     h('div', {class: 'arve-row'},
       h('button', {type: 'button', class: 'arve-btn ghost', onclick: testConnection}, 'Test connection'),
@@ -528,20 +544,36 @@ function mountFooter() {
       h('img', {alt: '', src: '/arve/branding/icon-64.png'}),
       h('span', {}, 'transformaiton.net')),
     h('div', {class: 'arve-footer-mid'}, status, button),
-    h('a', {class: 'arve-footer-help', href: 'https://transformaiton.net/tools/Tnet_video_editor', target: '_blank', rel: 'noreferrer'},
-      h('span', {class: 'arve-footer-i', 'aria-hidden': 'true'}, 'i'),
-      'HELP'));
+    h('div', {class: 'arve-footer-end'},
+      h('button', {type: 'button', class: 'arve-footer-tour', onclick: () => replayTour({onSaved: applySettings})}, 'TOUR'),
+      h('a', {class: 'arve-footer-help', href: 'https://transformaiton.net/tools/Tnet_video_editor', target: '_blank', rel: 'noreferrer'},
+        h('span', {class: 'arve-footer-i', 'aria-hidden': 'true'}, 'i'),
+        'HELP')));
   document.body.append(footer);
   document.body.classList.add('arve-has-footer');
   button.onclick = async () => {
     button.disabled = true;
-    status.textContent = 'Updating…';
+    status.textContent = 'Checking versions…';
     try {
       if (window.arveDesktop) {
         await window.arveDesktop.installUpdate();
         status.textContent = 'Updating…';
         return;
       }
+      const check = await (await fetch('/api/arve/update')).json();
+      const local = check.localVersion || check.head?.slice(0, 7) || 'this copy';
+      const remote = check.remoteVersion || check.remote?.slice(0, 7) || 'GitHub';
+      if (!check.behind) {
+        status.textContent = `You are on ${local}. GitHub has ${remote}.`;
+        button.disabled = false;
+        return;
+      }
+      if (!confirm(`This computer has ${local}. GitHub has ${remote}. Update now?`)) {
+        status.textContent = 'Saved on this device';
+        button.disabled = false;
+        return;
+      }
+      status.textContent = 'Downloading the latest version…';
       const response = await fetch('/api/arve/update', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
       if (response.status === 202) {
         status.textContent = 'Updating. This page reloads when the editor is back.';
@@ -585,6 +617,11 @@ function mount() {
   }
   mountFooter();
   if (!state.data.settings.onboarded) showOnboarding();
+  else maybeStartTour(state.data.settings, {onSaved: applySettings});
+}
+
+function applySettings(settings) {
+  if (settings) state.data.settings = {...state.data.settings, ...settings};
 }
 
 async function boot() {

@@ -110,7 +110,7 @@ dialog::backdrop{background:rgba(24,24,27,.45);backdrop-filter:blur(4px)}
 
 /* ---------------- review page ---------------- */
 #stage{background:#111}
-#video{background:#111;object-fit:cover}
+#video{background:#111;object-fit:contain}
 #now{background:rgba(24,24,27,.72);color:#fff}
 .mark .reply{background:#FFF4EF;border-color:#FFD6C9}
 #labels>div,.row{border-bottom-color:var(--line)}
