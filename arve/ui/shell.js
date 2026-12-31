@@ -557,8 +557,8 @@ async function checkLatest(status, button, version) {
     }
     const check = await (await fetch('/api/arve/update')).json();
     version.textContent = versionText(check) || version.textContent;
-    if (check.error) {
-      status.textContent = check.error;
+    if (check.error || check.git === false) {
+      status.textContent = check.error || check.detail || 'Could not check GitHub.';
       return check;
     }
     if (check.behind) {
