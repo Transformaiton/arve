@@ -50,7 +50,7 @@ import {narrateEditor, planEdit, spawnEditor} from '../arve/providers/edit.mjs';
 import {beginImport, deleteProject, importStatus, listFinished, looseVideos, prepareEdit, resumeIncompleteImports, setTheme} from '../pipeline/import-video.mjs';
 import {publicEngines, readEngines} from '../arve/engines/user-keys.mjs';
 import {enrichCliPath} from '../arve/providers/cli.mjs';
-import {applyRuntimePath} from '../arve/runtime/binaries.mjs';
+import {applyRuntimePath, bundledBinaries} from '../arve/runtime/binaries.mjs';
 enrichCliPath();
 applyRuntimePath();
 
@@ -126,6 +126,101 @@ function makeState(project) {
   try { log = readFileSync(join(out, 'make.log'), 'utf8').split('\n').map(l => l.split('\r').filter(Boolean).at(-1)?.trimEnd()).filter(Boolean).slice(-60); } catch {}
   return {running: Boolean(f.running), started: f.started, finished: f.finished ?? null, code: f.running ? null : (f.code ?? null), scale: f.scale, qa: f.qa ?? null, log};
 }
+function emptyDraft() {
+  return {whole: {items: []}, scenes: {}, words: {}};
+}
+
+function readEditDraft(project) {
+  try { return {...emptyDraft(), ...JSON.parse(readFileSync(join(root, 'projects', project, 'edit-draft.json'), 'utf8'))}; }
+  catch { return emptyDraft(); }
+}
+
+function renderPrompt(project) {
+  const draft = readEditDraft(project);
+  return `Render project ${project} with the editor draft the user already approved by pressing Render. `
+    + `The draft is in projects/${project}/edit-draft.json and has been written into projects/${project}/storyboard.json. `
+    + `Apply that style and every drafted caption, overlay, text, effect, and transition to the imported video. `
+    + `A whole-video style means the entire video. A scene style or item means only that scene. `
+    + `Then run \`npm run make ${project}\` and follow the quality-check skill until it passes. `
+    + `Do not change anything the draft did not ask for. Draft: ${JSON.stringify(draft)}`;
+}
+
+function sceneSpan(story, sceneId) {
+  const scene = (story.sections || []).find(item => item.id === sceneId);
+  if (scene) return {start: Number(scene.start) || 0, end: Number(scene.end) || (Number(scene.start) || 0) + 1};
+  const duration = Number(story.footage?.duration) || 1;
+  return {start: 0, end: duration};
+}
+
+function pushDraftItem(story, item, start, end) {
+  const theme = item.theme || story.theme;
+  const piece = item.piece || '';
+  const id = item.id || String(piece).split('/').pop();
+  if (item.kind === 'captions') {
+    story.captions = id;
+    return;
+  }
+  if (item.kind === 'effects' || piece.startsWith('effects/')) {
+    const seconds = Math.max(0.3, end - start);
+    if ((story.effects || []).some(entry => entry.name === id && Number(entry.at) === Number(start))) return;
+    story.effects = [...(story.effects || []), {name: id, at: start, seconds, where: 'all', amount: 1, theme}];
+    return;
+  }
+  if (item.kind === 'transitions' || piece.startsWith('transitions/')) {
+    if ((story.transitions || []).some(entry => entry.name === id && Number(entry.at) === Number(start))) return;
+    story.transitions = [...(story.transitions || []), {name: id, at: start, seconds: Math.min(0.8, Math.max(0.3, end - start)), theme}];
+    return;
+  }
+  if (!piece) return;
+  const exists = (story.overlays || []).some(entry => entry.piece === piece && Number(entry.start) === Number(start) && Number(entry.end) === Number(end));
+  if (exists) return;
+  story.overlays = [...(story.overlays || []), {piece, theme, start, end, name: item.name || undefined, props: item.props || undefined}];
+}
+
+function applyEditDraft(project) {
+  const draft = readEditDraft(project);
+  const file = join(root, 'projects', project, 'storyboard.json');
+  let story = JSON.parse(readFileSync(file, 'utf8'));
+  const whole = draft.whole || {};
+  if (whole.theme && /^[a-z0-9-]+$/.test(whole.theme)) {
+    setTheme(project, whole.theme);
+    story = JSON.parse(readFileSync(file, 'utf8'));
+  }
+  if (whole.captions && /^[a-z0-9-]+$/.test(whole.captions)) story.captions = whole.captions;
+  const duration = Number(story.footage?.duration) || 1;
+  for (const item of whole.items || []) pushDraftItem(story, item, 0, duration);
+  story.sceneThemes = {...(story.sceneThemes || {})};
+  for (const [sceneId, sceneDraft] of Object.entries(draft.scenes || {})) {
+    const span = sceneSpan(story, sceneId);
+    if (sceneDraft?.theme && /^[a-z0-9-]+$/.test(sceneDraft.theme)) {
+      story.sceneThemes[sceneId] = sceneDraft.theme;
+      story.sections = (story.sections || []).map(item => item.id === sceneId ? {...item, theme: sceneDraft.theme} : item);
+      if (!whole.theme) story.theme = story.theme || sceneDraft.theme;
+    }
+    if (sceneDraft?.captions && /^[a-z0-9-]+$/.test(sceneDraft.captions)) {
+      story.captionTrack = [...(story.captionTrack || []).filter(item => item.scene !== sceneId), {scene: sceneId, start: span.start, end: span.end, style: sceneDraft.captions}];
+    }
+    for (const item of sceneDraft?.items || []) pushDraftItem(story, item, span.start, span.end);
+  }
+  if (draft.words && typeof draft.words === 'object') {
+    for (const rel of ['words.json', 'edit/words.json']) {
+      const wordsFile = join(root, 'projects', project, rel);
+      if (!existsSync(wordsFile)) continue;
+      const data = JSON.parse(readFileSync(wordsFile, 'utf8'));
+      const list = Array.isArray(data) ? data : data.words;
+      if (!Array.isArray(list)) continue;
+      for (const [index, text] of Object.entries(draft.words)) {
+        const word = list[Number(index)];
+        if (word && typeof text === 'string' && text.trim()) word.text = text.trim();
+      }
+      writeFileSync(wordsFile, JSON.stringify(data, null, 2) + '\n');
+    }
+  }
+  story.styleChosen = Boolean(whole.theme || Object.keys(story.sceneThemes).length || story.styleChosen);
+  writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+  return story;
+}
+
 function startMake(project, scale) {
   if (makes.get(project) && !makes.get(project).finished) throw Error('A make is already running for this project.');
   if (!approvalStatus(project).approved) throw Error('The storyboard is not approved yet.');
@@ -133,7 +228,7 @@ function startMake(project, scale) {
   mkdirSync(join(root, 'projects', project, 'out'), {recursive: true});
   writeFileSync(log, `# node pipeline/make.mjs ${project} --scale ${scale}   (${new Date().toISOString()}, from the storyboard page)\n`);
   const run = {started: Date.now(), scale, lines: []};
-  const child = spawn(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', String(scale)], {cwd: root, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
+  const child = spawn(process.execPath, [join(root, 'pipeline/make.mjs'), project, '--scale', String(scale)], {cwd: root, env: enrichCliPath({...process.env}), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true});
   const take = chunk => {
     const text = String(chunk); appendFileSync(log, text);
     // progress bars rewrite one line with \r: keep only the latest state of such a line
@@ -424,7 +519,7 @@ function sendStill(res, video, target, at) {
 let pieceRunning = 0;
 const pieceWait = [];
 function pieceThumbPath(theme, piece) {
-  return join(root, '.cache', 'piece-thumbs', theme, piece.replaceAll('/', '-') + '.png');
+  return join(root, '.cache', 'piece-thumbs', 'look7', theme, piece.replaceAll('/', '-') + '.png');
 }
 
 function pieceExists(theme, piece) {
@@ -447,13 +542,13 @@ function drawPieceThumb(theme, piece, port) {
         if (!existsSync(bin)) { bad(Error('The headless browser is not installed. Run:  npm run setup')); done(); return; }
       }
       mkdirSync(dirname(target), {recursive: true});
-      const page = `http://127.0.0.1:${port}/library/_shared/stage.html?theme=${encodeURIComponent(theme)}&piece=${encodeURIComponent(piece)}&t=0.8`;
+      const page = `http://127.0.0.1:${port}/library/_shared/stage.html?theme=${encodeURIComponent(theme)}&piece=${encodeURIComponent(piece)}&under=1&t=1.2`;
       const shot = target.replaceAll('\\', '/');
       const draw = (attempt) => {
-        execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${shot}`, '--window-size=270,480', '--virtual-time-budget=4000', page], {timeout: 25000, windowsHide: true}, () => {
+        execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${shot}`, '--window-size=270,480', '--virtual-time-budget=8000', page], {timeout: 40000, windowsHide: true}, (error, stdout, stderr) => {
           if (existsSync(target) && statSync(target).size > 1000) { ok(target); done(); return; }
-          if (attempt < 2) { draw(attempt + 1); return; }
-          bad(Error('Could not draw that preview.'));
+          if (attempt < 3) { draw(attempt + 1); return; }
+          bad(Error(String(stderr || error?.message || 'Could not draw that preview.').trim().slice(0, 240)));
           done();
         });
       };
@@ -467,7 +562,7 @@ function drawPieceThumb(theme, piece, port) {
         if (next) next();
       });
     };
-    if (pieceRunning < 3) start();
+    if (pieceRunning < 1) start();
     else pieceWait.push(start);
   });
 }
@@ -654,14 +749,14 @@ function sendStyleThumb(req, res, theme, project) {
 }
 
 function sendVideoFile(res, file) {
-  res.writeHead(200, {'content-type': 'video/mp4', 'cache-control': 'public, max-age=86400'});
+  res.writeHead(200, {'content-type': 'video/mp4', 'cache-control': 'no-cache'});
   createReadStream(file).pipe(res);
 }
 
 function sampleFootage() {
-  const talking = join(root, 'examples', 'talking-head', 'footage.mp4');
   const sample = join(root, 'library', '_shared', 'sample', 'clip.mp4');
-  return existsSync(talking) ? talking : sample;
+  const talking = join(root, 'examples', 'talking-head', 'footage.mp4');
+  return existsSync(sample) ? sample : talking;
 }
 
 function stylePreviewPath(theme) {
@@ -669,21 +764,23 @@ function stylePreviewPath(theme) {
 }
 
 function piecePreviewPath(theme, piece) {
-  return join(root, '.cache', 'piece-previews', theme, piece.replaceAll('/', '-') + '.mp4');
+  return join(root, '.cache', 'piece-previews', 'look7', theme, piece.replaceAll('/', '-') + '.mp4');
 }
 
 function filledStyleFilter(video, theme, look, title, font) {
-  const frame = join(root, '.cache', 'style-previews', `detect-${process.pid}.jpg`);
+  const frame = join(root, '.cache', 'style-previews', `detect-${theme}-${process.pid}-${Date.now()}.jpg`);
   mkdirSync(dirname(frame), {recursive: true});
   return new Promise(resolve => {
-    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1', '-i', video, '-frames:v', '1', frame], {timeout: 15000, windowsHide: true}, () => {
+    execFile(ffmpegBin(), ['-v', 'error', '-y', '-ss', '1', '-i', video, '-frames:v', '1', frame], {timeout: 15000, windowsHide: true}, () => {
       let py = 'python3';
       try { py = effectsPython(); } catch { /* system python */ }
       execFile(py, [join(root, 'pipeline', 'fill-frame.py'), 'detect', frame], {timeout: 15000, windowsHide: true}, (error, stdout) => {
         try { rmSync(frame, {force: true}); } catch { /* temp frame */ }
         const crop = String(stdout || '').trim();
-        const fill = crop && crop !== 'none' ? [`crop=${crop}`, 'scale=360:640'] : ['scale=360:640:force_original_aspect_ratio=increase', 'crop=360:640'];
-        resolve([...fill, ...styleLookFilters(theme, look, title, font)].join(','));
+        const fill = crop && crop !== 'none' && /^\d+:\d+:\d+:\d+$/.test(crop)
+          ? [`crop=${crop}`, 'scale=360:640:force_original_aspect_ratio=increase', 'crop=360:640']
+          : ['scale=360:640:force_original_aspect_ratio=increase', 'crop=360:640'];
+        resolve([...fill, 'setsar=1', ...styleLookFilters(theme, look, title, font)].join(','));
       });
     });
   });
@@ -707,7 +804,7 @@ function ensureStylePreviewNow(theme) {
   try { const meta = JSON.parse(readFileSync(join(themeDir, 'theme.json'), 'utf8')); look = meta.look || {}; title = meta.title || theme; } catch { /* defaults */ }
   const font = styleFont(themeDir, look.head);
   return filledStyleFilter(video, theme, look, title, font).then(vf => new Promise((ok, bad) => {
-    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1', '-t', '3.2', '-i', video, '-vf', vf, '-an', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], {timeout: 30000, windowsHide: true}, (error, stdout, stderr) => {
+    execFile(ffmpegBin(), ['-v', 'error', '-y', '-ss', '1', '-t', '3.2', '-i', video, '-vf', vf, '-an', '-pix_fmt', 'yuv420p', '-metadata:s:v', 'rotate=0', '-movflags', '+faststart', tmp], {timeout: 30000, windowsHide: true}, (error, stdout, stderr) => {
       if (error || !existsSync(tmp)) { bad(Error(String(stderr || error?.message || 'Could not make that style preview.').trim())); return; }
       try { renameSync(tmp, target); ok(target); } catch (renameError) { bad(renameError); }
     });
@@ -724,7 +821,7 @@ function ensureCaptionStill() {
   mkdirSync(dirname(target), {recursive: true});
   const sample = join(root, 'library', '_shared', 'sample', 'clip.mp4');
   return new Promise((ok, bad) => {
-    execFile('ffmpeg', ['-v', 'error', '-y', '-ss', '1.6', '-i', sample, '-frames:v', '1', '-vf', 'scale=270:480:force_original_aspect_ratio=increase,crop=270:480', target], {timeout: 15000, windowsHide: true}, error => {
+    execFile(ffmpegBin(), ['-v', 'error', '-y', '-ss', '1.6', '-i', sample, '-frames:v', '1', '-vf', 'scale=270:480:force_original_aspect_ratio=increase,crop=270:480', target], {timeout: 15000, windowsHide: true}, error => {
       if (error || !existsSync(target)) bad(error || Error('Could not grab the caption sample.'));
       else ok(target);
     });
@@ -732,7 +829,7 @@ function ensureCaptionStill() {
 }
 
 function captionThumbPath(theme, id) {
-  return join(root, '.cache', 'piece-thumbs', theme, `captions-${id}.png`);
+  return join(root, '.cache', 'piece-thumbs', 'look7', theme, `captions-${id}.png`);
 }
 
 function drawCaptionThumb(theme, id, port) {
@@ -751,9 +848,9 @@ function drawCaptionThumb(theme, id, port) {
       ensureCaptionStill().catch(() => {});
       const shot = target.replaceAll('\\', '/');
       const draw = (attempt) => {
-        execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${shot}`, '--window-size=270,480', '--virtual-time-budget=5000', page], {timeout: 25000, windowsHide: true}, () => {
+        execFile(bin, ['--headless', '--disable-gpu', '--no-sandbox', `--screenshot=${shot}`, '--window-size=270,480', '--virtual-time-budget=8000', page], {timeout: 40000, windowsHide: true}, () => {
           if (existsSync(target) && statSync(target).size > 1000) { ok(target); done(); return; }
-          if (attempt < 2) { draw(attempt + 1); return; }
+          if (attempt < 3) { draw(attempt + 1); return; }
           bad(Error('Could not draw that caption preview.'));
           done();
         });
@@ -768,7 +865,7 @@ function drawCaptionThumb(theme, id, port) {
         if (next) next();
       });
     };
-    if (pieceRunning < 3) start();
+    if (pieceRunning < 1) start();
     else pieceWait.push(start);
   });
 }
@@ -781,17 +878,44 @@ function oncePreview(key, work) {
   return job;
 }
 
+function ffmpegBin() {
+  try {
+    const bundled = bundledBinaries().ffmpeg;
+    if (bundled && existsSync(bundled)) return bundled;
+  } catch { /* use whatever ffmpeg is on PATH */ }
+  return 'ffmpeg';
+}
+
 function stillToPreview(png, target) {
   return new Promise((ok, bad) => {
     mkdirSync(dirname(target), {recursive: true});
-    const tmp = `${target}.${process.pid}.${Date.now()}.mp4`;
-    execFile('ffmpeg', ['-v', 'error', '-y', '-loop', '1', '-i', png, '-t', '2.4', '-r', '12', '-vf', 'scale=270:480', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', tmp], {timeout: 20000, windowsHide: true}, (error, stdout, stderr) => {
-      if (error || !existsSync(tmp)) { bad(Error(String(stderr || error?.message || 'Could not make that piece preview.').trim())); return; }
-      try { renameSync(tmp, target); ok(target); } catch (renameError) {
-        if (existsSync(target) && statSync(target).size > 1000) ok(target);
-        else bad(renameError);
-      }
-    });
+    const run = (attempt) => {
+      const tmp = `${target}.${process.pid}.${Date.now()}.${attempt}.mp4`;
+      const finish = (file) => {
+        try { renameSync(file, target); } catch {
+          try { copyFileSync(file, target); } catch { /* another request may have saved it */ }
+        }
+        if (existsSync(target) && statSync(target).size > 1000) { ok(target); return true; }
+        return false;
+      };
+      execFile(ffmpegBin(), ['-v', 'error', '-y', '-loop', '1', '-i', png, '-t', '2.4', '-r', '12', '-vf', 'scale=270:480', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', tmp], {timeout: 20000, windowsHide: true}, (error, stdout, stderr) => {
+        if (!error && existsSync(tmp) && statSync(tmp).size > 1000 && finish(tmp)) return;
+        if (existsSync(target) && statSync(target).size > 1000) { ok(target); return; }
+        if (attempt < 3) { setTimeout(() => run(attempt + 1), 400 * attempt); return; }
+        const fallback = () => {
+          const alt = `${tmp}.path.mp4`;
+          execFile('ffmpeg', ['-v', 'error', '-y', '-loop', '1', '-i', png, '-t', '2.4', '-r', '12', '-vf', 'scale=270:480', '-pix_fmt', 'yuv420p', '-an', '-movflags', '+faststart', alt], {timeout: 20000, windowsHide: true}, (fallbackError, fallbackOut, fallbackErr) => {
+            if (!fallbackError && existsSync(alt) && statSync(alt).size > 1000 && finish(alt)) return;
+            try { appendFileSync(join(root, '.cache', 'preview-error.log'), `${new Date().toISOString()} ${png}\n${String(stderr || '')}\n${String(fallbackErr || error?.message || fallbackError?.message || '')}\n`); } catch { /* log is optional */ }
+            bad(Error(String(fallbackErr || stderr || fallbackError?.message || error?.message || 'Could not make that piece preview.').trim()));
+          });
+        };
+        if (ffmpegBin() !== 'ffmpeg') { fallback(); return; }
+        try { appendFileSync(join(root, '.cache', 'preview-error.log'), `${new Date().toISOString()} ${png} ${String(stderr || error?.message || '')}\n`); } catch { /* log is optional */ }
+        bad(Error(String(stderr || error?.message || 'Could not make that piece preview.').trim()));
+      });
+    };
+    run(1);
   });
 }
 
@@ -801,7 +925,7 @@ function ensurePiecePreview(theme, piece, port) {
   return oncePreview(`piece:${theme}:${piece}`, () => {
     if (existsSync(target) && statSync(target).size > 1000) return target;
     const [category, id] = piece.split('/');
-    const drawn = category === 'captions' && id ? drawCaptionThumb(theme, id, port) : drawPieceThumb(theme, piece, port);
+    const drawn = ensureCaptionStill().catch(() => {}).then(() => category === 'captions' && id ? drawCaptionThumb(theme, id, port) : drawPieceThumb(theme, piece, port));
     return drawn.then(png => stillToPreview(png, target));
   });
 }
@@ -845,6 +969,7 @@ async function prepareLibraryPreviews(port) {
         for (const item of items) {
           const piece = item.piece || `${cat}/${item.id}`;
           try { await ensurePiecePreview(theme, piece, port); } catch (error) { console.error(`piece preview ${theme} ${piece}: ${error.message}`); }
+          await new Promise(resolve => setTimeout(resolve, 120));
         }
       }
     }
@@ -1036,6 +1161,27 @@ function api(req, res, path) {
       sendJson(res, 200, {sections});
     });
   }
+  const draftPathMatch = /^\/api\/projects\/([a-z0-9-]+)\/draft$/.exec(path);
+  if (draftPathMatch) {
+    const project = draftPathMatch[1];
+    const file = join(root, 'projects', project, 'edit-draft.json');
+    if (!existsSync(join(root, 'projects', project, 'storyboard.json'))) return sendJson(res, 404, {error: 'No such project.'});
+    if (req.method === 'GET') {
+      try { return sendJson(res, 200, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : emptyDraft()); }
+      catch { return sendJson(res, 200, emptyDraft()); }
+    }
+    if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
+    if (req.method === 'POST') return body(req, res, 20000, draft => {
+      const next = {...emptyDraft(), ...(draft && typeof draft === 'object' ? draft : {})};
+      writeFileSync(file, JSON.stringify(next, null, 2) + '\n');
+      sendJson(res, 200, next);
+    });
+    if (req.method === 'DELETE') {
+      try { rmSync(file, {force: true}); } catch { /* already gone */ }
+      return sendJson(res, 200, emptyDraft());
+    }
+    return sendJson(res, 405, {error: 'Method not allowed'});
+  }
   const themeReset = /^\/api\/projects\/([a-z0-9-]+)\/theme-reset$/.exec(path);
   if (themeReset && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
@@ -1048,6 +1194,7 @@ function api(req, res, path) {
     story.transitions = [];
     delete story.sceneThemes;
     writeFileSync(file, JSON.stringify(story, null, 2) + '\n');
+    try { rmSync(join(root, 'projects', themeReset[1], 'edit-draft.json'), {force: true}); } catch { /* no draft yet */ }
     return sendJson(res, 200, {ok: true});
   }
   const undoLast = /^\/api\/projects\/([a-z0-9-]+)\/undo-last$/.exec(path);
@@ -1079,9 +1226,40 @@ function api(req, res, path) {
   if (renderPath && req.method === 'POST') {
     if (foreign(req)) return sendJson(res, 403, {error: 'Forbidden origin'});
     const project = renderPath[1];
-    try { approve(project, 'import page'); }
+    try { applyEditDraft(project); }
     catch (error) { return sendJson(res, 400, {error: error.message}); }
-    try { return sendJson(res, 202, {project, state: 'rendering', make: startMake(project, 1)}); }
+    try { approve(project, 'editor render'); }
+    catch (error) { return sendJson(res, 400, {error: error.message}); }
+    const cut = join(root, 'projects', project, 'out', 'cut.mp4');
+    if (existsSync(cut)) {
+      const out = join(root, 'projects', project, 'out');
+      let n = 1;
+      while (existsSync(join(out, `cut-v${n}.mp4`))) n++;
+      try { copyFileSync(cut, join(out, `cut-v${n}.mp4`)); } catch { /* keep going even if the copy fails */ }
+    }
+    const started = Date.now();
+    const task = renderPrompt(project);
+    const plan = planEdit(task, project);
+    if (plan.mode === 'cli') {
+      try {
+        const launched = spawnEditor(task);
+        const log = join(root, 'projects', project, 'out', 'apply.log');
+        mkdirSync(join(root, 'projects', project, 'out'), {recursive: true});
+        writeFileSync(log, `# ${launched.label} (editor render)   (${new Date().toISOString()})\n`);
+        launched.child.stdout.on('data', chunk => appendFileSync(log, chunk));
+        launched.child.stderr.on('data', chunk => appendFileSync(log, chunk));
+        const fallbackMake = () => {
+          const fresh = existsSync(cut) && statSync(cut).mtimeMs >= started - 1000;
+          const making = makeState(project)?.running;
+          if (!fresh && !making) {
+            try { startMake(project, 1); } catch { /* make reports its own error */ }
+          }
+        };
+        launched.child.on('close', fallbackMake);
+        return sendJson(res, 202, {project, state: 'rendering', started, engine: launched.label, make: makeState(project)});
+      } catch { /* fall through to the local render */ }
+    }
+    try { return sendJson(res, 202, {project, state: 'rendering', started, engine: 'ARVE', make: startMake(project, 1)}); }
     catch (error) { return sendJson(res, 409, {error: error.message}); }
   }
   if (path === '/api/whoami') return sendJson(res, 200, {app: 'arve', root});
@@ -1293,7 +1471,7 @@ export function start(port = 4600) {
     const server = createServer(safe).on('error', bad);
     server.listen(port, '127.0.0.1', () => {
       const bound = server.address().port;
-      setTimeout(() => prepareLibraryPreviews(bound).catch(error => console.error(error.message)), 1200);
+      // Piece previews are made when a page asks for them. Drawing every theme at startup starved Chrome and left thumbs on LOADING.
       ok({server, port: bound});
     });
   });

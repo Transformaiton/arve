@@ -99,9 +99,10 @@ function whenVideoReady(video, done) {
   video.addEventListener('error', () => {
     video.style.opacity = '0';
     const src = video.getAttribute('src');
-    if (!src || video.dataset.retried) return;
-    video.dataset.retried = '1';
-    setTimeout(() => { video.src = src; video.play().catch(() => {}); }, 1200);
+    if (!src) return;
+    const tries = Number(video.dataset.tries || 0);
+    video.dataset.tries = String(tries + 1);
+    setTimeout(() => { video.src = `${src}${src.includes('?') ? '&' : '?'}r=${Date.now()}`; video.play().catch(() => {}); }, Math.min(8000, 900 + tries * 400));
   });
   if (video.readyState >= 2) ready();
 }
@@ -149,11 +150,12 @@ function effectCard(item, category = 'effects') {
     : loopVideo(SAMPLE);
   const wait = mediaWait();
   const media = h('div', {class: 'media'}, video, wait);
-  const card = h('button', {class: 'card', style: `--ratio:${item.portrait ? '9/16' : '470/450'}`, onclick: () => openModal(category, item)},
-    media, cardText(item.name, item.id, item.description, item.group));
-  const done = beginPreview();
+  const card = h('button', {class: 'card', style: '--ratio:9/16', onclick: () => openModal(category, item)},
+    media, h('div', {class: 'body'}, h('h3', {}, item.name)));
+  let done = () => {};
   whenVideoReady(video, () => { wait.hidden = true; done(); });
   card.activate = () => {
+    if (!card.dataset.preview) { card.dataset.preview = '1'; done = beginPreview(); }
     if (item.src && !video.getAttribute('src')) video.src = `${dir(category)}/${item.src}`;
     video.play().catch(() => {});
   };
@@ -164,13 +166,14 @@ function effectCard(item, category = 'effects') {
 function pieceCard(category, item) {
   const video = h('video', {loop: true, muted: true, playsinline: true, preload: 'none'});
   const wait = mediaWait();
-  const media = h('div', {class: 'media', style: item.over || item.tall ? '--ratio:9/16' : null}, video, wait);
-  const card = h('button', {class: 'card', onclick: () => openModal(category, item)}, media, cardText(item.name, item.piece, item.description, item.shared ? `${item.group} · shared` : item.group));
-  card.style.setProperty('--ratio', item.over || item.tall ? '9/16' : '1');
-  const done = beginPreview();
+  const media = h('div', {class: 'media'}, video, wait);
+  const card = h('button', {class: 'card', onclick: () => openModal(category, item)}, media, h('div', {class: 'body'}, h('h3', {}, item.name)));
+  card.style.setProperty('--ratio', '9/16');
+  let done = () => {};
   whenVideoReady(video, () => { wait.hidden = true; done(); });
   const src = `/api/arve/piece-preview?theme=${encodeURIComponent(THEME)}&piece=${encodeURIComponent(item.piece)}`;
   card.activate = () => {
+    if (!card.dataset.preview) { card.dataset.preview = '1'; done = beginPreview(); }
     if (!video.getAttribute('src')) video.src = src;
     video.play().catch(() => {});
   };
@@ -184,11 +187,12 @@ function captionCard(item) {
   const wait = mediaWait();
   const media = h('div', {class: 'media'}, video, wait);
   const card = h('button', {class: 'card', style: '--ratio:9/16', onclick: () => openModal('captions', {...style, ...item})},
-    media, cardText(style.name, item.id, style.description, `${item.group} · ${style.font}`));
-  const done = beginPreview();
+    media, h('div', {class: 'body'}, h('h3', {}, style.name || item.name || item.id)));
+  let done = () => {};
   whenVideoReady(video, () => { wait.hidden = true; done(); });
   const src = `/api/arve/piece-preview?theme=${encodeURIComponent(THEME)}&piece=${encodeURIComponent(`captions/${item.id}`)}`;
   card.activate = () => {
+    if (!card.dataset.preview) { card.dataset.preview = '1'; done = beginPreview(); }
     if (!video.getAttribute('src')) video.src = src;
     video.play().catch(() => {});
   };
@@ -222,7 +226,7 @@ function voiceCard(item) {
 const sections = document.getElementById('sections');
 const tabs = document.getElementById('tabs');
 const chipBar = document.getElementById('chips');
-const state = {query: '', group: null, tab: catalogs[0]?.id, shown: 5};
+const state = {query: '', group: null, tab: catalogs[0]?.id, shown: 999};
 let currentCards = [];
 let pendingItems = [];
 let loadMore = null;
@@ -238,18 +242,17 @@ function cardFor(catalog, item, sampleText) {
 
 function showTab(id) {
   state.tab = id;
-  state.shown = 5;
+  state.shown = 999;
   const catalog = byId[id];
   if (!catalog) return;
   for (const button of tabs.children) button.setAttribute('aria-pressed', String(button.dataset.tab === id));
   const counts = new Map();
   for (const item of catalog.items) if (item.group) counts.set(item.group, (counts.get(item.group) || 0) + 1);
-  const first = (catalog.groups ?? []).find(group => counts.get(group)) || null;
-  state.group = first;
-  const groups = [...(catalog.groups ?? []).filter(group => counts.get(group)), 'All'];
-  chipBar.replaceChildren(...groups.map(group => h('button', {class: 'chip', 'aria-pressed': String(group === (first || 'All')), onclick: event => {
+  state.group = null;
+  const groups = ['All', ...(catalog.groups ?? []).filter(group => counts.get(group))];
+  chipBar.replaceChildren(...groups.map(group => h('button', {class: 'chip', 'aria-pressed': String(group === 'All'), onclick: event => {
     state.group = group === 'All' ? null : group;
-    state.shown = 5;
+    state.shown = 999;
     for (const chip of chipBar.children) chip.setAttribute('aria-pressed', String(chip === event.currentTarget));
     drawVisible();
   }}, group)));
@@ -260,7 +263,7 @@ function showTab(id) {
   loadMore = h('button', {type: 'button', class: 'chip', id: 'load-more', onclick: () => { state.shown += 5; drawVisible(); }}, 'Load more');
   const section = h('section', {id: catalog.id},
     h('header', {}, h('h2', {}, catalog.title), h('span', {class: 'count', id: 'tab-count'})),
-    h('p', {class: 'summary'}, catalog.summary),
+    h('p', {class: 'summary', hidden: true}, catalog.summary),
     h('p', {class: 'edit-loading', id: 'styles-loading'}, 'LOADING'),
     catalog.id === 'fonts' && h('div', {class: 'tryout'}, h('label', {for: 'font-sample'}, 'Sample text'), h('input', {id: 'font-sample', value: sampleText, oninput: event => {
       sampleText = event.target.value || 'Five ways to make money';
@@ -296,7 +299,7 @@ function drawVisible(sampleText = 'Five ways to make money') {
 }
 
 tabs.append(...catalogs.map(catalog => h('button', {type: 'button', 'data-tab': catalog.id, 'aria-pressed': 'false', onclick: () => showTab(catalog.id)}, `${catalog.title} (${catalog.items.length})`)));
-document.getElementById('tally').textContent = `${theme.title} · pick a tab. Pieces load when you open that tab.`;
+document.getElementById('tally').textContent = theme.title;
 const themePick = document.getElementById('themes');
 themePick.append(...themeNames.map(name => h('option', {value: name, selected: name === THEME || null}, name[0].toUpperCase() + name.slice(1).replaceAll('-', ' '))));
 themePick.addEventListener('change', () => { location.href = `/dashboard/styles.html?theme=${themePick.value}`; });
@@ -307,7 +310,7 @@ fetch('/api/arve/styles').then(r => r.json()).then(data => {
 }).catch(() => {});
 
 function applyFilter() { drawVisible(); }
-document.getElementById('search').addEventListener('input', event => { state.query = event.target.value.trim().toLowerCase(); state.shown = 5; applyFilter(); });
+document.getElementById('search').addEventListener('input', event => { state.query = event.target.value.trim().toLowerCase(); state.shown = 999; applyFilter(); });
 document.getElementById('learn-style')?.addEventListener('click', async () => {
   const url = window.prompt('Paste an Instagram, TikTok, or YouTube Shorts link');
   if (!url) return;

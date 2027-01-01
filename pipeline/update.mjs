@@ -3,19 +3,31 @@
 //   node pipeline/update.mjs --apply    stash, pull, lfs, npm install, setup only if tools changed
 //   node pipeline/update.mjs --apply --restart   then start the dashboard again
 import {spawn, spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {root} from './tools.mjs';
 import {linkProjectsDir, setupStampMatches, writeSetupStamp} from './projects-dir.mjs';
 import {createDesktopShortcut, shortcutMessage} from './desktop-shortcut.mjs';
 
-const git = (args, extra = {}) => spawnSync('git', args, {windowsHide: true, cwd: root, encoding: 'utf8', maxBuffer: 8 << 20, ...extra});
+function gitBin() {
+  const extra = process.platform === 'win32'
+    ? ['C:\\Tools\\Git\\cmd\\git.exe', 'C:\\Program Files\\Git\\cmd\\git.exe', join(process.env.LOCALAPPDATA || '', 'Programs', 'Git', 'cmd', 'git.exe')]
+    : [];
+  for (const candidate of extra) {
+    if (candidate && existsSync(candidate)) return candidate;
+  }
+  return 'git';
+}
+
+const git = (args, extra = {}) => spawnSync(gitBin(), args, {windowsHide: true, cwd: root, encoding: 'utf8', maxBuffer: 8 << 20, ...extra});
 
 export function gitAvailable() {
-  return git(['rev-parse', '--is-inside-work-tree']).stdout.trim() === 'true';
+  return git(['rev-parse', '--is-inside-work-tree']).stdout?.trim() === 'true';
 }
 
 function lfsAvailable() {
-  return spawnSync('git', ['lfs', 'version'], {windowsHide: true, cwd: root, encoding: 'utf8'}).status === 0;
+  return spawnSync(gitBin(), ['lfs', 'version'], {windowsHide: true, cwd: root, encoding: 'utf8'}).status === 0;
 }
 
 /** What origin/main has that this checkout does not. Fetches first. */

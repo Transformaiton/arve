@@ -2,20 +2,30 @@
 // ARVE starts it, passes the chat, and shows the reply. A website login is not
 // enough: the CLI has to be installed and signed in on this computer.
 import {spawn, spawnSync} from 'node:child_process';
-import {existsSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
-import {delimiter, join} from 'node:path';
+import {delimiter, dirname, join} from 'node:path';
 import {root} from '../../pipeline/tools.mjs';
 import {cliPrompt} from './prompt.mjs';
 
 function extraBinDirs() {
   const home = homedir();
   return [
+    dirnameSafe(process.execPath),
     join(home, '.grok', 'bin'),
     join(home, '.local', 'bin'),
     join(process.env.APPDATA || '', 'npm'),
     join(process.env.LOCALAPPDATA || '', 'Programs', 'nodejs'),
+    join(process.env.ProgramFiles || 'C:\\Program Files', 'nodejs'),
+    'C:\\Tools\\Git\\cmd',
+    join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'cmd'),
   ].filter(dir => dir && existsSync(dir));
+}
+
+function dirnameSafe(file) {
+  if (!file) return '';
+  const cut = Math.max(file.lastIndexOf('\\'), file.lastIndexOf('/'));
+  return cut > 0 ? file.slice(0, cut) : '';
 }
 
 export function enrichCliPath(env = process.env) {
@@ -98,10 +108,24 @@ export function resolveCommand(command) {
   return command;
 }
 
+function npmCliJs(cmdFile) {
+  try {
+    const text = readFileSync(cmdFile, 'utf8');
+    const match = /%dp0%\\([^"\r\n]+\.js)/i.exec(text);
+    if (!match) return null;
+    const js = join(dirname(cmdFile), match[1]);
+    return existsSync(js) ? js : null;
+  } catch {
+    return null;
+  }
+}
+
 export function spawnCli(command, args, options = {}) {
   const resolved = resolveCommand(command);
   const env = enrichCliPath({...(options.env || process.env)});
   if (process.platform === 'win32' && /\.(cmd|bat)$/i.test(resolved)) {
+    const js = npmCliJs(resolved);
+    if (js) return spawn(process.execPath, [js, ...args], {...options, env, windowsHide: true});
     return spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', resolved, ...args], {...options, env, windowsHide: true});
   }
   return spawn(resolved, args, {...options, env, windowsHide: true});

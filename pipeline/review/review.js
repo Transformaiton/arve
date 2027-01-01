@@ -93,6 +93,21 @@ async function review(name) {
   const ROUND = edl?.trims?.length ?? 0;      // trims this page's timeline is after: sent with notes and cuts, so a trim since then moves them (pipeline/trim.mjs)
   const timeline = storyboard.footage ? buildFootageTimeline(storyboard, words, null) : buildTimeline(storyboard, 'all', await getJson(base + 'voice/voice.json', true));
   const sections = sectionsOf(storyboard, {words, timeline}), lanes = lanesOf(storyboard, timeline), D = timeline.duration, fps = timeline.format.fps;
+  const haveLane = new Set(lanes.map(lane => lane.id));
+  const ensureLane = (id, label, items) => { if (!haveLane.has(id)) { lanes.push({id, label, items}); haveLane.add(id); } };
+  ensureLane('video', 'Video', [{start: 0, end: D, label: 'Video'}]);
+  ensureLane('sounds', 'Sound', [{start: 0, end: D, label: 'Sound'}]);
+  ensureLane('captions', 'Captions', [{start: 0, end: D, label: storyboard.captions || 'Captions'}]);
+  ensureLane('graphics', 'Overlays', []);
+  for (const lane of lanes) {
+    if (lane.id === 'graphics') lane.label = 'Overlays';
+    if (lane.id === 'sounds') lane.label = 'Sound';
+  }
+  ensureLane('effects', 'Effects', []);
+  ensureLane('transitions', 'Transitions', []);
+  ensureLane('style', 'Style', []);
+  const laneOrder = ['video', 'sounds', 'captions', 'graphics', 'effects', 'transitions', 'style', 'layouts', 'zooms', 'words'];
+  lanes.sort((a, b) => (laneOrder.indexOf(a.id) + 1 || 99) - (laneOrder.indexOf(b.id) + 1 || 99));
   const video = $('video'), track = $('track'), scroll = $('scroll');
   const state = {jobs: {}, applying: new Set(), history: [], marks: [], versions: [], version: 'cut.mp4', sel: null, loop: false, zoom: 1, editing: null, filter: 'open', kind: 'change', time: 0, modified: 0};
   document.title = `Review · ${storyboard.title || name}`;
@@ -124,7 +139,7 @@ async function review(name) {
     state.version = v.file; state.modified = v.modified;
     $('version').replaceChildren(...state.versions.map(x => h('option', {value: x.file, selected: x.file === v.file}, x.file === 'cut.mp4' ? 'Latest version' : x.preview ? 'Imported video' : `Earlier: version ${x.file.replace(/^cut-v?|\.mp4$/g, '')}`)));
     video.src = `${base}${v.preview ? '' : 'out/'}${v.file}?v=${v.modified}`; video.playbackRate = Number($('speed').value);
-    video.addEventListener('loadedmetadata', () => { seek(at); if (playing) video.play().catch(() => {}); }, {once: true});
+    video.addEventListener('loadedmetadata', () => { seek(at); video.play().catch(() => {}); }, {once: true});
     thumbnails();
   }
   $('version').addEventListener('change', e => showVersion(e.target.value));
@@ -132,30 +147,21 @@ async function review(name) {
   // ----- timeline -----
   const rows = [];       // {id, label, height, el}
   const row = (id, label, height, cls = '') => { const el = h('div', {class: `row ${cls}`, 'data-lane': id, style: `height:${height}px`}); rows.push({id, label, height, el}); return el; };
-  const ruler = row('ruler', '', 22, 'ruler'), secRow = row('sections', 'Sections', 220), markRow = row('marks', 'Marks', 17);
+  const ruler = row('ruler', '', 20, 'ruler'), secRow = row('sections', 'Sections', 56), markRow = row('marks', 'Marks', 16);
   const tip = i => `${i.label} · ${i.point ? secs(i.at) : `${secs(i.start)}–${secs(i.end)}`} s${i.detail ? ' · ' + i.detail : ''}`;
   for (const lane of lanes) {
     // Things that overlap in time (two graphics at once) go on rows of their own.
     const flat = ['words', 'sounds', 'transitions'].includes(lane.id), ends = [];
     const placed = lane.items.map(item => { let r = flat ? 0 : ends.findIndex(end => end <= item.start + 1e-6); if (r < 0) r = ends.length; ends[r] = item.end; return {...item, r}; });
-    const el = row(lane.id, lane.label, Math.max(1, ends.length) * 17 + 4);
+    const el = row(lane.id, lane.label, lane.id === 'video' ? 28 : Math.max(1, ends.length || 1) * 16 + 3);
     for (const i of placed) el.append(h('div', {class: `item${i.point ? ' point' : ''}${lane.id === 'words' ? ' word' + (i.emph ? ' emph' : '') : ''}${lane.id === 'transitions' ? ' mid' : ''}${i.hidden ? ' ghost' : ''}`, title: tip(i),
-      style: `left:${pct(i.start)};width:${pct(i.end - i.start)};top:${3 + i.r * 17}px`, 'data-start': i.start, 'data-end': i.end}, i.point ? '' : i.label.replace(/^[a-z0-9]+\//, '')));
+      style: `left:${pct(i.start)};width:${pct(i.end - i.start)};top:${3 + i.r * 17}px`, 'data-start': i.start, 'data-end': i.end, 'data-lane': lane.id, 'data-index': i.index ?? ''}, i.point ? '' : i.label.replace(/^[a-z0-9]+\//, '')));
   }
   const sel = h('div', {id: 'sel', hidden: true}), head = h('div', {id: 'head'});
   track.replaceChildren(...rows.map(r => r.el), sel, head);
   $('labels').replaceChildren(...rows.map(r => h('div', {'data-lane': r.id, style: `height:${r.height}px`}, r.label)));
-  // Most people need only the sections and the effects: the other rows (marks, graphics, layout, zooms, transitions,
-  // sounds, captions, words) are folded away until "Show all rows". The choice is remembered in this browser.
-  const ROWS_KEY = 'review-all-rows';
-  const setAllRows = on => {
-    $('tl').classList.toggle('collapsed', !on); $('rows-toggle').setAttribute('aria-pressed', String(on));
-    $('rows-toggle').textContent = on ? 'Show fewer rows' : 'Show all rows';
-    try { localStorage.setItem(ROWS_KEY, on ? '1' : '0'); } catch {}
-  };
-  let allRows = false; try { allRows = localStorage.getItem(ROWS_KEY) === '1'; } catch {}
-  setAllRows(allRows);
-  $('rows-toggle').addEventListener('click', () => setAllRows($('tl').classList.contains('collapsed')));
+  $('tl').classList.remove('collapsed');
+  if ($('rows-toggle')) $('rows-toggle').hidden = true;
   const secEls = sections.map((s, i) => {
     const el = h('button', {class: 'sec', style: `left:${pct(s.start)};width:calc(${pct(s.end - s.start)} - 2px)`, title: `${s.id} · ${s.title} · ${secs(s.start)}–${secs(s.end)} s${s.job ? ' · ' + s.job : ''}`, 'data-id': s.id},
       s.job && h('span', {class: 'job'}, s.job), h('span', {class: 'n', hidden: true}), h('span', {class: 'txt'}, h('b', {}, s.title), h('span', {}, `${s.id} · ${secs(s.start)}–${secs(s.end)}`)));
@@ -443,26 +449,7 @@ async function review(name) {
     toast(r.ok ? 'Divided the scene at the playhead.' : (out.error || 'Could not divide.'), !r.ok);
     if (r.ok) location.reload();
   });
-  const applied = $('applied-items');
-  if (applied) {
-    const drawApplied = () => {
-      const overlays = storyboard.overlays || [];
-      applied.replaceChildren(...overlays.map((item, index) => {
-        const label = item.name || String(item.piece || '').split('/').pop().replace(/-/g, ' ').replace(/^./, ch => ch.toUpperCase());
-        const li = h('li', {}, `${label} · ${Number(item.start).toFixed(1)}–${Number(item.end).toFixed(1)} s `);
-        const expand = h('button', {type: 'button'}, 'Expand');
-        expand.addEventListener('click', async () => {
-          const next = sections.find(section => section.start >= item.end - 0.05) || sections.at(-1);
-          const end = next ? next.end : item.end;
-          const saved = await fetch(api + 'overlay-expand', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({index, end})});
-          if (saved.ok) { item.end = end; drawApplied(); }
-        });
-        li.append(expand);
-        return li;
-      }));
-    };
-    drawApplied();
-  }
+  if ($('applied-items')) $('applied-items').hidden = true;
   for (const b of [$('trim-head'), $('trim-tail')]) { b.disabled = !canTrim; if (!canTrim) b.title = 'Trimming works on a talking-head video cut with npm run cut (this one has no edit/edl.json, or the video no longer matches it).'; }
   addEventListener('resize', drawCuts);
   $('trim-apply').hidden = true; $('trim-reset').hidden = true;      // cuts start when marked: nothing to apply or clear
@@ -581,7 +568,7 @@ async function review(name) {
   async function refreshFinal() {
     finalRec = (await getJson(api + 'final')).final;
     const open = state.marks.filter(m => !isDone(m) && m.kind !== 'keep').length, hasCut = state.versions.length > 0;
-    $('final').hidden = !finalRec; $('finish').hidden = false; $('finish').textContent = 'RENDER'; $('render-video').hidden = false;
+    $('final').hidden = !finalRec; $('finish').hidden = false; $('finish').textContent = 'Render video'; $('render-video').hidden = false;
     $('finish').classList.toggle('quiet', open > 0);          // with notes open, "Make a new version" is the next step
     if (finalRec) { $('final').title = `Finished ${new Date(finalRec.finished).toLocaleString()} from ${finalRec.file}`; $('final-dl').href = `${base}out/final.mp4`; $('final-dl').setAttribute('download', fileName); }
   }
@@ -599,7 +586,7 @@ async function review(name) {
     }));
     page.hidden = false;
   }
-  $('finish').addEventListener('click', openRenderPage);
+  $('finish').addEventListener('click', () => $('render-video')?.click());
   $('render-close')?.addEventListener('click', () => { $('render-page').hidden = true; });
   $('render-apply')?.addEventListener('click', async () => {
     const boxes = [...document.querySelectorAll('#render-scenes textarea')].filter(box => box.value.trim());
@@ -624,7 +611,7 @@ async function review(name) {
   });
   $('reopen').addEventListener('click', async () => { try { await send('DELETE', api + 'final'); toast('Reopened'); } catch (error) { toast(error.message, true); } await refreshFinal().catch(() => {}); });
 
-  await mountTimelineEditor(name, storyboard, sections);
+  await mountTimelineEditor(name, storyboard, sections, lanes, D);
   drawSelection(); await refresh(); restoreDraft(); setZoom(1); refreshApply().catch(() => {}); refreshFinal().catch(() => {});
   setInterval(() => { if (!document.hidden) { refresh().catch(() => {}); refreshApply().catch(() => {}); refreshFinal().catch(() => {}); } }, 4000);
   window.__review = {state, sections, select, seek};      // for checks from a console or a headless browser
@@ -675,114 +662,235 @@ function showStyledPreview(name, theme) {
   }
 }
 
-async function mountTimelineEditor(name, storyboard, sections) {
+async function mountTimelineEditor(name, storyboard, sections, lanes, duration) {
   const panel = $('editor-panel');
   const render = $('render-video');
+  const track = $('track');
   if (!panel) return;
   panel.hidden = false;
-  let phase = storyboard.styleChosen ? 'edit' : 'style';
-  document.body.dataset.phase = phase;
+  document.body.dataset.phase = 'edit';
   if (render) render.hidden = false;
-  $('reset-style').hidden = phase !== 'edit';
-  if (phase === 'edit') showStyledPreview(name, storyboard.theme);
-  const waitRender = async label => {
-    const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
-    if (learn) learn.hidden = false;
-    if (title) title.textContent = label;
-    if (step) step.textContent = 'Rendering the video.';
-    if (fill) fill.style.width = '35%';
-    const started = await fetch(`/api/projects/${name}/render`, {method: 'POST'});
-    if (!started.ok) {
-      const body = await started.json().catch(() => ({}));
-      if (step) step.textContent = body.error || 'Could not start the render.';
+  $('reset-style').hidden = false;
+  const draftFrame = $('draft');
+  if (draftFrame) { draftFrame.hidden = true; draftFrame.removeAttribute('src'); }
+  const player = $('video');
+  if (player) { player.hidden = false; player.style.opacity = '1'; player.style.filter = ''; }
+  let draft = {whole: {items: []}, scenes: {}, words: {}};
+  const banner = $('draft-banner');
+  const form = $('layer-edit');
+  let editing = null;
+
+  const saveDraft = async () => {
+    const response = await fetch(`/api/projects/${name}/draft`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(draft)});
+    draft = await response.json().catch(() => draft);
+    paintDraft();
+  };
+  const markScene = (scene, label) => {
+    const el = track?.querySelector(`.sec[data-id="${scene.id}"]`);
+    if (!el) return;
+    el.classList.add('drafted');
+    let tag = el.querySelector('.draft-tag');
+    if (!tag) { tag = h('span', {class: 'draft-tag'}); el.append(tag); }
+    tag.textContent = label;
+  };
+  function paintDraft() {
+    track?.querySelectorAll('.draft-item, .draft-tag').forEach(node => node.remove());
+    track?.querySelectorAll('.sec.drafted').forEach(node => node.classList.remove('drafted'));
+    const pct = t => `${t / duration * 100}%`;
+    const laneOf = id => track?.querySelector(`.row[data-lane="${id}"]`);
+    const addBar = (laneId, start, end, label, key) => {
+      const lane = laneOf(laneId);
+      if (!lane) return;
+      lane.append(h('button', {type: 'button', class: 'item draft-item', style: `left:${pct(start)};width:${pct(Math.max(0.2, end - start))};top:3px`, 'data-key': key, 'data-lane': laneId, 'data-start': start, 'data-end': end}, label));
+    };
+    const whole = draft.whole || {};
+    const pending = Boolean(whole.theme || whole.captions || (whole.items || []).length || Object.keys(draft.scenes || {}).length);
+    if (banner) banner.hidden = !pending;
+    if (whole.theme) {
+      addBar('style', 0, duration, whole.theme, 'whole:style');
+      for (const scene of sections) markScene(scene, whole.theme);
+    }
+    if (whole.captions) addBar('captions', 0, duration, whole.captions, 'whole:captions');
+    for (const [index, item] of (whole.items || []).entries()) {
+      const lane = item.kind === 'effects' ? 'effects' : item.kind === 'transitions' ? 'transitions' : item.kind === 'captions' ? 'captions' : 'graphics';
+      addBar(lane, 0, duration, item.name || item.id || item.piece, `whole:${index}`);
+      for (const scene of sections) markScene(scene, item.name || item.theme || 'draft');
+    }
+    for (const [sceneId, sceneDraft] of Object.entries(draft.scenes || {})) {
+      const scene = sections.find(item => item.id === sceneId);
+      if (!scene) continue;
+      if (sceneDraft.theme) { addBar('style', scene.start, scene.end, sceneDraft.theme, `${sceneId}:style`); markScene(scene, sceneDraft.theme); }
+      if (sceneDraft.captions) addBar('captions', scene.start, scene.end, sceneDraft.captions, `${sceneId}:captions`);
+      for (const [index, item] of (sceneDraft.items || []).entries()) {
+        const lane = item.kind === 'effects' ? 'effects' : item.kind === 'transitions' ? 'transitions' : item.kind === 'captions' ? 'captions' : 'graphics';
+        addBar(lane, scene.start, scene.end, item.name || item.id || item.piece, `${sceneId}:${index}`);
+        markScene(scene, item.name || sceneDraft.theme || 'draft');
+      }
+    }
+  }
+  const putItem = (scope, scene, item) => {
+    if (item.kind === 'style') {
+      if (scope === 'whole') draft.whole = {...(draft.whole || {}), theme: item.theme, items: draft.whole?.items || []};
+      else draft.scenes[scene.id] = {...(draft.scenes[scene.id] || {}), theme: item.theme};
       return;
     }
-    for (let i = 0; i < 240; i++) {
+    if (item.kind === 'captions') {
+      const captions = String(item.id || item.piece || '').split('/').pop();
+      if (scope === 'whole') draft.whole = {...(draft.whole || {}), captions, items: draft.whole?.items || []};
+      else draft.scenes[scene.id] = {...(draft.scenes[scene.id] || {}), captions};
+      return;
+    }
+    const entry = {kind: item.kind, piece: item.piece, id: item.id, name: item.name, theme: item.theme};
+    if (scope === 'whole') draft.whole = {...(draft.whole || {}), items: [...(draft.whole?.items || []), entry]};
+    else {
+      const current = draft.scenes[scene.id] || {items: []};
+      draft.scenes[scene.id] = {...current, items: [...(current.items || []), entry]};
+    }
+  };
+  const dropPayload = event => {
+    try { return JSON.parse(event.dataTransfer.getData('application/json') || '{}'); }
+    catch { return {}; }
+  };
+  const acceptDrop = async (scope, scene, event) => {
+    event.preventDefault();
+    const item = dropPayload(event);
+    if (!item.kind && !item.piece && !item.theme) return;
+    putItem(scope, scene, item);
+    await saveDraft();
+    toast('CLICK RENDER TO SEE IT');
+  };
+  const waitRender = async () => {
+    const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
+    if (learn) learn.hidden = false;
+    if (title) title.textContent = 'RENDERING. PLEASE WAIT';
+    if (step) step.textContent = 'Applying the draft and rendering the video.';
+    if (fill) fill.style.width = '12%';
+    const startedAt = Date.now();
+    const started = await fetch(`/api/projects/${name}/render`, {method: 'POST'});
+    const body = await started.json().catch(() => ({}));
+    if (!started.ok) {
+      if (step) step.textContent = body.error || 'Could not start the render.';
+      if ($('learn-close')) $('learn-close').hidden = false;
+      return;
+    }
+    if ($('learn-close')) $('learn-close').hidden = true;
+    if (step) step.textContent = `${body.engine || 'ARVE'} is rendering the video.`;
+    for (let i = 0; i < 2400; i++) {
       const board = await getJson(`/api/projects/${name}/storyboard`, true);
       const latest = await getJson(`/api/projects/${name}/review`, true);
-      const cutReady = Boolean(latest?.versions?.some(item => item.file === 'cut.mp4'));
-      if (fill) fill.style.width = `${Math.min(92, 35 + i / 3)}%`;
-      if (cutReady && !board?.make?.running) break;
-      if (board?.make && board.make.running === false && board.make.code && board.make.code !== 0) {
-        if (step) step.textContent = 'The render stopped. Try Render again.';
-        break;
+      const cut = latest?.versions?.find(item => item.file === 'cut.mp4');
+      const fresh = Boolean(cut && cut.modified >= startedAt - 2000);
+      const thisMake = Boolean(board?.make?.started && board.make.started >= startedAt - 2000);
+      if (fill) fill.style.width = `${Math.min(92, 12 + i / 8)}%`;
+      const line = board?.make?.log?.at(-1);
+      if (line && step) step.textContent = line;
+      if (fresh && (!board?.make || board.make.running === false)) {
+        if (fill) fill.style.width = '100%';
+        if (step) step.textContent = board?.make?.code ? 'Ready. The quality check left notes on the review page.' : 'Ready.';
+        await fetch(`/api/projects/${name}/draft`, {method: 'DELETE'}).catch(() => {});
+        location.reload();
+        return;
+      }
+      if (thisMake && board?.make?.running === false && board?.make?.code && board.make.code !== 0 && !fresh) {
+        if (step) step.textContent = 'The render stopped. The draft is still on the timeline. Try Render again.';
+        if ($('learn-close')) $('learn-close').hidden = false;
+        return;
       }
       await new Promise(resolve => setTimeout(resolve, 1500));
     }
-    if (learn) learn.hidden = true;
-    location.reload();
+    if (step) step.textContent = 'Still rendering. Leave this page open.';
+    if ($('learn-close')) $('learn-close').hidden = false;
   };
-  const applyWhole = async theme => {
-    const learn = $('learn'), fill = $('learn-fill'), step = $('learn-step'), title = $('learn-title');
-    if (learn) learn.hidden = false;
-    if (title) title.textContent = `Applying the ${theme} style`;
-    if (step) step.textContent = 'Putting this look on the video. No full render yet.';
-    if (fill) fill.style.width = '70%';
-    await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme})});
-    if (learn) learn.hidden = true;
-    phase = 'edit';
-    document.body.dataset.phase = 'edit';
-    if (render) render.hidden = false;
-    $('reset-style').hidden = false;
-    showStyledPreview(name, theme);
-    await editor.setPhase('edit');
-  };
+  $('learn-close')?.addEventListener('click', () => { if ($('learn')) $('learn').hidden = true; });
   const resetStyle = async () => {
-    const learn = $('learn'), title = $('learn-title'), step = $('learn-step');
-    if (learn) learn.hidden = false;
-    if (title) title.textContent = 'LOADING';
-    if (step) step.textContent = 'Taking the style off this video.';
-    await fetch(`/api/projects/${name}/theme-reset`, {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
-    location.reload();
+    await fetch(`/api/projects/${name}/draft`, {method: 'DELETE'});
+    draft = {whole: {items: []}, scenes: {}, words: {}};
+    paintDraft();
+    toast('Draft cleared. The imported video is unchanged.');
   };
   const editor = await mountEditPanel(panel, {
     theme: storyboard.theme,
     project: name,
-    stylesOnly: phase === 'style',
-    phase,
-    onTheme: applyWhole,
+    phase: 'edit',
+    onApplyAll: async theme => {
+      draft.whole = {...(draft.whole || {}), theme, items: draft.whole?.items || []};
+      await saveDraft();
+      toast('CLICK RENDER TO SEE IT');
+    },
     onReset: resetStyle,
   });
   $('reset-style')?.addEventListener('click', resetStyle);
-  const dropOnScene = async (el, event) => {
-    event.preventDefault();
-    el.classList.remove('over');
-    let item = {};
-    try { item = JSON.parse(event.dataTransfer.getData('application/json') || '{}'); } catch { item = {}; }
-    const scene = sections.find(section => section.id === el.dataset.id);
-    if (!scene) return;
-    el.classList.add('generating');
-    const learn = $('learn'), title = $('learn-title'), step = $('learn-step');
-    if (learn) learn.hidden = false;
-    if (title) title.textContent = 'Generating';
-    if (step) step.textContent = `Putting ${item.name || item.piece || item.theme || 'that'} on ${scene.title || scene.id}.`;
-    try {
-      if (item.kind === 'style' && item.theme) {
-        await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: item.theme, scene: scene.id})});
-        await applyWhole(item.theme);
-        return;
-      }
-      if (phase !== 'edit') await applyWhole(storyboard.theme || item.theme || 'modern');
-      if (item.kind === 'captions') {
-        const captions = String(item.piece || item.id || '').split('/').pop();
-        await fetch(`/api/projects/${name}/theme`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({theme: item.theme || storyboard.theme, captions})});
-        toast(`${item.name || captions} captions are on.`);
-        showStyledPreview(name, item.theme || storyboard.theme);
-        return;
-      }
-      const response = await fetch(`/api/projects/${name}/overlay`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({...item, scene: scene.id, start: scene.start, end: scene.end})});
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) toast(body.error || 'Could not put that on the scene.', true);
-      else { toast(`${item.name || item.piece} is on ${scene.title || scene.id}.`); showStyledPreview(name, storyboard.theme); video.play().catch(() => {}); }
-    } finally {
-      el.classList.remove('generating');
-      if (learn) learn.hidden = true;
+  const allow = event => { event.preventDefault(); event.currentTarget.classList.add('over'); };
+  const clear = event => event.currentTarget.classList.remove('over');
+  track?.addEventListener('dragover', event => { const el = event.target.closest('.sec, .row[data-lane="video"], .row'); if (!el) return; event.preventDefault(); el.classList.add('over'); });
+  track?.addEventListener('dragleave', event => event.target.closest('.sec, .row')?.classList.remove('over'));
+  track?.addEventListener('drop', event => {
+    const sceneEl = event.target.closest('.sec');
+    const videoRow = event.target.closest('.row[data-lane="video"]');
+    if (sceneEl) {
+      sceneEl.classList.remove('over');
+      const scene = sections.find(section => section.id === sceneEl.dataset.id);
+      if (scene) acceptDrop('scene', scene, event);
+      return;
     }
-  };
-  track.addEventListener('dragover', event => { const el = event.target.closest('.sec'); if (!el) return; event.preventDefault(); el.classList.add('over'); });
-  track.addEventListener('dragleave', event => { event.target.closest('.sec')?.classList.remove('over'); });
-  track.addEventListener('drop', event => { const el = event.target.closest('.sec'); if (el) dropOnScene(el, event); });
-  if (render) render.addEventListener('click', () => waitRender('Rendering the video'));
+    if (videoRow || event.target.closest('.row')) {
+      event.target.closest('.row')?.classList.remove('over');
+      acceptDrop('whole', null, event);
+    }
+  });
+  const screen = $('screen');
+  screen?.addEventListener('dragover', allow);
+  screen?.addEventListener('dragleave', clear);
+  screen?.addEventListener('drop', event => { screen.classList.remove('over'); acceptDrop('whole', null, event); });
+  track?.addEventListener('click', event => {
+    const item = event.target.closest('.item');
+    if (!item || !form) return;
+    event.stopPropagation();
+    editing = {key: item.dataset.key || '', lane: item.dataset.lane || '', index: item.dataset.index, text: item.textContent || ''};
+    form.hidden = false;
+    $('layer-edit-title').textContent = editing.lane === 'words' ? 'Caption text' : editing.lane === 'captions' ? 'Caption style' : editing.lane === 'style' ? 'Style' : (editing.lane || 'Layer');
+    $('layer-edit-text').value = editing.text;
+    $('layer-edit-text').focus();
+  });
+  form?.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!editing) return;
+    const text = $('layer-edit-text').value.trim();
+    if (editing.lane === 'words' && editing.index !== '') {
+      draft.words = {...(draft.words || {}), [editing.index]: text};
+    } else if (editing.key?.endsWith(':style')) {
+      const [scope] = editing.key.split(':');
+      if (scope === 'whole') draft.whole.theme = text;
+      else if (draft.scenes[scope]) draft.scenes[scope].theme = text;
+    } else if (editing.key?.endsWith(':captions')) {
+      const [scope] = editing.key.split(':');
+      if (scope === 'whole') draft.whole.captions = text;
+      else if (draft.scenes[scope]) draft.scenes[scope].captions = text;
+    } else if (editing.key) {
+      const [scope, which] = editing.key.split(':');
+      const item = scope === 'whole' ? draft.whole?.items?.[Number(which)] : draft.scenes[scope]?.items?.[Number(which)];
+      if (item && text) { item.name = text; item.props = {...(item.props || {}), text}; }
+    }
+    await saveDraft();
+    form.hidden = true;
+    toast('CLICK RENDER TO SEE IT');
+  });
+  $('layer-edit-remove')?.addEventListener('click', async () => {
+    if (!editing?.key) { form.hidden = true; return; }
+    const [scope, which] = editing.key.split(':');
+    if (scope === 'whole' && which === 'style') delete draft.whole.theme;
+    else if (scope === 'whole' && which === 'captions') delete draft.whole.captions;
+    else if (scope === 'whole' && Number.isInteger(Number(which))) draft.whole.items.splice(Number(which), 1);
+    else if (draft.scenes[scope]) {
+      if (which === 'style') delete draft.scenes[scope].theme;
+      else if (which === 'captions') delete draft.scenes[scope].captions;
+      else if (Number.isInteger(Number(which))) draft.scenes[scope].items?.splice(Number(which), 1);
+    }
+    await saveDraft();
+    form.hidden = true;
+  });
+  $('layer-edit-close')?.addEventListener('click', () => { form.hidden = true; });
+  if (render) render.addEventListener('click', () => waitRender());
   const undoLast = async () => {
     const response = await fetch(`/api/projects/${name}/undo-last`, {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'});
     const body = await response.json().catch(() => ({}));
@@ -798,7 +906,7 @@ async function mountTimelineEditor(name, storyboard, sections) {
       event.preventDefault();
       const move = ev => {
         if (axis === 'x') document.documentElement.style.setProperty('--panel-w', `${Math.max(240, Math.min(640, innerWidth - ev.clientX))}px`);
-        else document.documentElement.style.setProperty('--timeline-h', `${Math.max(140, Math.min(innerHeight - 180, innerHeight - ev.clientY - 56))}px`);
+        else document.documentElement.style.setProperty('--timeline-h', `${Math.max(280, Math.min(innerHeight - 280, innerHeight - ev.clientY - 56))}px`);
       };
       const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', stop); };
       addEventListener('pointermove', move);
@@ -807,5 +915,7 @@ async function mountTimelineEditor(name, storyboard, sections) {
   };
   bindSplit($('split-x'), 'x');
   bindSplit($('split-y'), 'y');
+  try { draft = await (await fetch(`/api/projects/${name}/draft`)).json(); } catch { /* start empty */ }
+  paintDraft();
   return editor;
 }

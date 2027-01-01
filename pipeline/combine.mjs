@@ -33,7 +33,7 @@ const run = (command, argv, what) => { if (spawnSync(command, argv, {windowsHide
 const since = t0 => `${((performance.now() - t0) / 1000).toFixed(1)} s`;
 const timed = (label, work) => { const t = performance.now(), result = work(); console.log(`${label[0].toUpperCase() + label.slice(1)}: ${since(t)}`); return result; };
 const DEFAULT_JOBS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_JOBS) || 4));
-const COMPOSITORS = Math.max(1, Math.min(8, Number(process.env.CONTENTSKILLS_COMPOSITORS) || Math.max(2, cpus().length - 4)));      // compositing processes at once (each is one core of numpy plus an encoder)
+const COMPOSITORS = Math.max(1, Math.min(process.platform === 'win32' ? 2 : 8, Number(process.env.CONTENTSKILLS_COMPOSITORS) || (process.platform === 'win32' ? 2 : Math.max(2, cpus().length - 4))));      // compositing processes at once (each is one core of numpy plus an encoder)
 const PAD = .5;      // a section preview starts this long before the section and runs this long after it, so the transitions at its edges are whole
 /** Shader transitions: a pass over the finished picture (GPU, pipeline/transitions.py). Audio in `from` is carried over. */
 function applyTransitions(plan, from, to, planFile) {
@@ -197,7 +197,20 @@ export async function combineFootage(project, storyboard, scale, {only = null, s
       const t = performance.now(), workers = Math.min(COMPOSITORS, todo.length), share = Math.ceil(todo.length / workers), layers = layersFor(wanted);
       const files = Array.from({length: workers}, (_, n) => planFile({...layers, n, chunks: todo.slice(n * share, (n + 1) * share).map(c => ({first: c.first, end: c.end, file: c.file}))}));
       try {
-        const codes = await Promise.all(files.map(file => new Promise(done => spawn(effectsPython(), [join(root, 'pipeline/composite.py'), file], {windowsHide: true, stdio: 'inherit'}).on('exit', done).on('error', () => done(1)))));
+        const runComposite = file => new Promise(done => {
+          const child = spawn(effectsPython(), [join(root, 'pipeline/composite.py'), file], {windowsHide: true, stdio: 'inherit'});
+          child.on('exit', code => done(code ?? 1));
+          child.on('error', () => done(1));
+        });
+        const codes = [];
+        for (const file of files) {
+          let code = 1;
+          for (let attempt = 1; attempt <= 3 && code !== 0; attempt++) {
+            code = await runComposite(file);
+            if (code !== 0 && attempt < 3) await new Promise(resolve => setTimeout(resolve, 800 * attempt));
+          }
+          codes.push(code);
+        }
         if (codes.some(code => code !== 0)) throw Error('Compositing failed.');
       } finally { for (const file of files) rmSync(file, {force: true}); }
       console.log(`Compositing: made ${todo.length} of ${list.length} half-second chunks (${list.length - todo.length} reused) in ${since(t)}`);

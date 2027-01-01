@@ -12,19 +12,20 @@
 <body class="review">
 <header id="bar">
   <a class="back" href="/dashboard/">← Home</a>
-  <div class="what"><span class="eyebrow">Timeline</span><b id="title">Loading…</b></div>
-  <span class="grow"></span>
-  <span id="counts" hidden></span>
-  <label class="field" id="version-field" hidden>Watching <select id="version" aria-label="Which version to watch"></select></label>
-  <span id="older" hidden></span>
-  <button id="reset-style" class="quiet" hidden title="Take the style off and start this video over">Reset</button>
-  <button id="undo-edit" class="quiet" title="Undo the last cut or change">Undo</button>
-  <button id="remake" class="remake" hidden title="Your AI applies every open note and makes a new version (this one is kept)">Make a new version</button>
-  <button id="finish" class="finish" hidden title="Open the render page: review every scene, leave notes, then render">RENDER</button>
-  <button id="render-video" class="primary" hidden>Render video</button>
-  <span id="final" class="final-badge" hidden><b>✓ Finished</b><a id="final-dl" class="dl" href="#" download>Download video ↓</a><button id="reopen" title="Take it back to editing">Keep editing</button></span>
-  <a class="link" id="draft-link" href="/pipeline/draft/" hidden>Rough draft →</a>
-  <a class="link" id="all-link" href="/pipeline/review/" hidden>All projects</a>
+  <div class="what"><span class="eyebrow">EDITOR</span><b id="title">Loading…</b></div>
+  <div class="bar-actions">
+    <span id="counts" hidden></span>
+    <label class="field" id="version-field" hidden>Watching <select id="version" aria-label="Which version to watch"></select></label>
+    <span id="older" hidden></span>
+    <button id="reset-style" class="quiet" hidden title="Take the style off and start this video over">Reset</button>
+    <button id="undo-edit" class="quiet" title="Undo the last cut or change">Undo</button>
+    <button id="remake" class="remake" hidden title="Your AI applies every open note and makes a new version (this one is kept)">Make a new version</button>
+    <button id="finish" class="finish" hidden title="Apply the timeline draft and render the video">Render video</button>
+    <button id="render-video" class="primary" hidden>Render video</button>
+    <span id="final" class="final-badge" hidden><b>✓ Finished</b><a id="final-dl" class="dl" href="#" download>Download video ↓</a><button id="reopen" title="Take it back to editing">Keep editing</button></span>
+    <a class="link" id="draft-link" href="/pipeline/draft/" hidden>Rough draft →</a>
+    <a class="link" id="all-link" href="/pipeline/review/" hidden>All projects</a>
+  </div>
 </header>
 
 <div id="list" hidden></div>
@@ -39,6 +40,7 @@
   <b id="learn-title">Learning this video</b>
   <p id="learn-step">Preparing the picture, finding the face, transcribing, and dividing into scenes.</p>
   <div class="learn-bar"><i id="learn-fill"></i></div>
+  <button type="button" id="learn-close" hidden>Back to the editor</button>
 </aside>
 <div id="render-page" hidden>
   <header><b>Render</b><button type="button" id="render-close">Close</button></header>
@@ -93,17 +95,23 @@
     </div>
     <div id="timeline" class="panel">
       <div class="toolbar">
-        <span class="eyebrow">Timeline</span>
+        <span class="eyebrow">EDITOR</span>
         <button id="range-mode" aria-pressed="false" title="Drag on the timeline to select any range (or hold shift and drag)">Mark range</button>
         <span id="trim-tools"><button type="button" id="split-scene" title="Split the scene at the playhead, like CapCut">Split</button><button type="button" id="trim-head" title="Delete from the start of this scene up to the playhead">Delete left</button><button type="button" id="trim-tail" title="Delete from the playhead to the end of this scene">Delete right</button><button type="button" id="cut-range" title="Delete the marked range">Delete selection</button><button type="button" id="undo-cut" title="Undo the last cut">Undo</button></span>
         <span id="trimbar" hidden><span id="trim-sum"></span><button id="trim-apply" class="primary" title="Cut these out of the video now (a few seconds). Every graphic stays on its word; nothing is re-made.">Apply trims</button><button id="trim-reset" class="quiet">Undo</button></span>
         <span id="trim-status" hidden></span>
         <span class="hint" id="keys">Click a section · shift-drag any range · double-click an item · space · ←/→ frame · ↑/↓ section · M mark · L loop</span>
         <span class="grow"></span>
-        <button type="button" id="rows-toggle" aria-pressed="false" title="Show every timeline row (graphics, layout, zooms, sounds, captions, words) or only sections and effects">Show all rows</button>
+        <button type="button" id="rows-toggle" hidden aria-pressed="true">Show all rows</button>
+        <span id="draft-banner" class="draft-banner" hidden>CLICK RENDER TO SEE IT</span>
         <label class="field">Zoom <input id="zoom" type="range" min="1" max="12" step="0.1" value="1" aria-label="Zoom the timeline"></label>
       </div>
       <ol id="applied-items" class="applied-items"></ol>
+      <form id="layer-edit" class="layer-edit" hidden>
+        <b id="layer-edit-title">Edit</b>
+        <label>Text <input id="layer-edit-text" type="text"></label>
+        <div class="row"><button type="submit" class="primary">Save draft</button><button type="button" id="layer-edit-remove" class="quiet">Remove</button><button type="button" id="layer-edit-close" class="quiet">Close</button></div>
+      </form>
       <div id="tl">
         <div id="labels"></div>
         <div id="scroll"><div id="track"></div></div>

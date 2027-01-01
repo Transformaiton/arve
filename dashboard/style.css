@@ -104,8 +104,15 @@ button.card:hover,button.card:focus-visible{border-color:var(--cyan);outline:non
 .card .body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
 .card h3{margin:0;font-size:15.5px;font-weight:700;text-transform:capitalize}
 .card p{margin:0;color:var(--muted);font-size:13px;line-height:1.4}
-#sections .card .media{aspect-ratio:auto;height:168px;background:#120c2e}
+#sections .grid{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:24px}
+#sections .summary,#tally,#learn-style,#learned{display:none}
+.hero{margin:0 0 12px}
+.hero h1{font-size:28px}
+#sections .card .media{aspect-ratio:9/16;height:auto;width:100%;max-height:none;margin:0;background:#120c2e}
 #sections .card .media img,#sections .card .media iframe,#sections .card .media video{object-fit:contain;object-position:center;background:#120c2e}
+#sections .card .body .id,#sections .card .body p,#sections .card .body .tag{display:none}
+#sections .card .body{padding:10px 12px 12px}
+#sections .card h3{font-size:16px}
 .card .id{font:500 11.5px "Dash Mono";color:var(--cyan)}
 .tag{display:inline-block;font:600 10.5px "Dash Text";letter-spacing:.08em;text-transform:uppercase;color:var(--yellow)}
 

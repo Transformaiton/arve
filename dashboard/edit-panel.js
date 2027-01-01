@@ -1,5 +1,5 @@
 // Styles and their pieces, for the video page, the scene editor, and the timeline.
-// The top picker shows one prepared style preview. Effects and the other tabs sit under it.
+// Browsing a style only shows its sample video. Nothing is applied to the imported video here.
 
 const TABS = [
   ['effects', 'Effects'],
@@ -25,8 +25,8 @@ function previewVideo(src) {
 }
 
 function loadVideo(video) {
-  if (!video || video.getAttribute('src')) return;
-  video.src = video.dataset.src;
+  if (!video) return;
+  if (!video.getAttribute('src')) video.src = video.dataset.src;
   video.play().catch(() => {});
 }
 
@@ -37,7 +37,12 @@ function wrapPreview(video) {
   wait.className = 'media-wait';
   wait.textContent = 'LOADING';
   media.append(video, wait);
-  const ready = () => { if (video.readyState >= 2 && video.videoWidth > 0) wait.hidden = true; };
+  const ready = () => {
+    if (video.readyState >= 2 && video.videoWidth > 0) {
+      wait.hidden = true;
+      video.style.opacity = '1';
+    }
+  };
   video.addEventListener('loadeddata', ready);
   video.addEventListener('playing', ready);
   video.addEventListener('error', () => {
@@ -45,19 +50,15 @@ function wrapPreview(video) {
     wait.textContent = 'LOADING';
     video.style.opacity = '0';
     const tries = Number(video.dataset.tries || 0);
-    if (tries >= 4) return;
     video.dataset.tries = String(tries + 1);
     setTimeout(() => {
       const src = video.dataset.src;
       video.removeAttribute('src');
       video.src = src;
       video.play().catch(() => {});
-    }, 1200);
+    }, Math.min(12000, 1600 + tries * 700));
   });
   video.style.opacity = '0';
-  const show = () => { if (video.readyState >= 2 && video.videoWidth > 0) video.style.opacity = '1'; };
-  video.addEventListener('loadeddata', show);
-  video.addEventListener('playing', show);
   return media;
 }
 
@@ -74,7 +75,7 @@ async function clipSrc(theme, kind, item) {
   return `/api/arve/piece-preview?theme=${encodeURIComponent(theme)}&piece=${encodeURIComponent(piece)}`;
 }
 
-export async function mountEditPanel(root, {theme, project, onTheme, onReset, stylesOnly = false, phase = 'edit'} = {}) {
+export async function mountEditPanel(root, {theme, project, onApplyAll, onReset, stylesOnly = false, phase = 'edit'} = {}) {
   const themes = await (await fetch('/library/themes/index.json')).json();
   let current = themes.includes(theme) ? theme : themes[0];
   let index = Math.max(0, themes.indexOf(current));
@@ -94,13 +95,19 @@ export async function mountEditPanel(root, {theme, project, onTheme, onReset, st
   loading.textContent = 'LOADING';
   const actions = document.createElement('div');
   actions.className = 'edit-actions';
+  const applyAll = document.createElement('button');
+  applyAll.type = 'button';
+  applyAll.className = 'edit-apply';
+  applyAll.textContent = 'APPLY ALL';
+  applyAll.title = 'Put this style on the whole video. It is rendered only after you click Render.';
+  applyAll.addEventListener('click', () => onApplyAll?.(themes[index]));
   const reset = document.createElement('button');
   reset.type = 'button';
   reset.className = 'edit-reset';
   reset.textContent = 'Reset';
-  reset.title = 'Take the style off and start this video over';
+  reset.title = 'Take the draft style off this video';
   reset.addEventListener('click', () => onReset?.());
-  actions.append(reset);
+  actions.append(applyAll, reset);
   root.replaceChildren(
     Object.assign(document.createElement('p'), {className: 'edit-label', textContent: 'Styles'}),
     hint,
@@ -165,7 +172,6 @@ export async function mountEditPanel(root, {theme, project, onTheme, onReset, st
   }
 
   async function tabsForTheme() {
-    const look = await lookOf(current);
     const wanted = [
       ['effects', 'Effects'],
       ['captions', 'Captions'],
@@ -176,64 +182,69 @@ export async function mountEditPanel(root, {theme, project, onTheme, onReset, st
     ];
     const found = [];
     for (const [id, label] of wanted) {
-      const items = await catalog(id);
-      if (items.length) found.push([id, label, items]);
+      const list = await catalog(id);
+      if (list.length) found.push([id, label, list]);
     }
     if (!found.some(([id]) => id === tab)) tab = found[0]?.[0] || 'effects';
     return found;
   }
 
+  function warmOtherStyles() {
+    for (const name of themes) {
+      if (name === current) continue;
+      fetch(`/api/arve/style-preview?theme=${encodeURIComponent(name)}&v=look8`).catch(() => {});
+    }
+  }
+
   async function drawStyles() {
     loading.hidden = false;
-    const name = themes[index];
-    current = name;
-    const look = await lookOf(name);
-    const prev = document.createElement('button');
-    prev.type = 'button';
-    prev.className = 'style-arrow';
-    prev.textContent = '‹';
-    prev.setAttribute('aria-label', 'Previous style');
-    const next = document.createElement('button');
-    next.type = 'button';
-    next.className = 'style-arrow';
-    next.textContent = '›';
-    next.setAttribute('aria-label', 'Next style');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'style-choice on';
-    button.draggable = true;
-    button.dataset.theme = name;
-    const video = previewVideo(`/api/arve/style-preview?theme=${encodeURIComponent(name)}`);
-    const label = document.createElement('span');
-    label.textContent = look.title || name;
-    button.append(wrapPreview(video), label);
-    const apply = () => onTheme?.(name);
-    button.addEventListener('click', apply);
-    button.addEventListener('dblclick', event => {
-      event.preventDefault();
-      const big = previewVideo(`/api/arve/style-preview?theme=${encodeURIComponent(name)}`);
-      big.controls = true;
-      loadVideo(big);
-      openPreview(look.title || name, big);
+    const looks = await Promise.all(themes.map(async name => ({name, look: await lookOf(name)})));
+    const cards = looks.map(({name, look}, itemIndex) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'style-choice' + (name === current ? ' on' : '');
+      button.draggable = true;
+      button.dataset.theme = name;
+      const video = previewVideo(`/api/arve/style-preview?theme=${encodeURIComponent(name)}&v=look8`);
+      const label = document.createElement('span');
+      label.textContent = look.title || name;
+      button.append(wrapPreview(video), label);
+      button.addEventListener('click', () => {
+        current = name;
+        index = itemIndex;
+        for (const card of picker.querySelectorAll('.style-choice')) card.classList.toggle('on', card.dataset.theme === name);
+        drawItems();
+      });
+      button.addEventListener('dblclick', event => {
+        event.preventDefault();
+        const big = previewVideo(`/api/arve/style-preview?theme=${encodeURIComponent(name)}&v=look8`);
+        big.controls = true;
+        loadVideo(big);
+        openPreview(look.title || name, big);
+      });
+      button.addEventListener('dragstart', event => {
+        event.dataTransfer.setData('application/json', JSON.stringify({kind: 'style', theme: name, name: look.title || name}));
+        event.dataTransfer.setData('text/plain', name);
+      });
+      if (itemIndex < 3) loadVideo(video);
+      return button;
     });
-    button.addEventListener('dragstart', event => {
-      event.dataTransfer.setData('application/json', JSON.stringify({kind: 'style', theme: name, name: look.title || name}));
-      event.dataTransfer.setData('text/plain', name);
-    });
-    const step = delta => {
-      index = (index + delta + themes.length) % themes.length;
-      drawStyles().then(() => drawItems()).then(() => onTheme?.(themes[index]));
-    };
-    prev.addEventListener('click', () => step(-1));
-    next.addEventListener('click', () => step(1));
-    picker.replaceChildren(prev, button, next);
-    loadVideo(video);
+    picker.replaceChildren(...cards);
     watchCards(picker);
     loading.hidden = true;
+    const later = [...picker.querySelectorAll('video')].slice(3);
+    let next = 0;
+    const tick = () => {
+      const video = later[next++];
+      if (!video) return;
+      loadVideo(video);
+      setTimeout(tick, 220);
+    };
+    setTimeout(tick, 350);
   }
 
   async function drawItems() {
-    hint.textContent = 'Pick a style with the arrows, click it, then open Effects, Captions, or Overlays under it.';
+    hint.textContent = 'Drag a style or an item onto the whole video or one scene. Then click Render.';
     loading.hidden = false;
     loading.textContent = 'LOADING';
     const gen = ++drawGen;
@@ -257,9 +268,10 @@ export async function mountEditPanel(root, {theme, project, onTheme, onReset, st
       card.draggable = true;
       card.dataset.piece = piece;
       card.dataset.theme = current;
-      const src = tab === 'captions'
+      const raw = tab === 'captions'
         ? `/api/arve/piece-preview?theme=${encodeURIComponent(current)}&piece=${encodeURIComponent(`captions/${item.id}`)}`
         : await clipSrc(current, tab, item);
+      const src = `${raw}${raw.includes('?') ? '&' : '?'}v=look8`;
       const video = previewVideo(src);
       const name = document.createElement('span');
       name.textContent = item.name || item.id;
@@ -291,6 +303,7 @@ export async function mountEditPanel(root, {theme, project, onTheme, onReset, st
       setTimeout(tick, 180);
     };
     setTimeout(tick, 400);
+    setTimeout(warmOtherStyles, 800);
   }
 
   await drawStyles();

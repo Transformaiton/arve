@@ -4,10 +4,12 @@
 <title>Piece stage</title>
 <style>
   html,body{margin:0;height:100%;background:#151B36;overflow:hidden}
+  #under{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
   #stage{position:absolute;inset:0}
   #stage>svg,#stage>canvas{display:block;width:100%;height:100%}
   #error{position:absolute;inset:0;display:none;padding:24px;color:#FF786A;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap}
 </style>
+<img id="under" alt="">
 <div id="stage"></div><pre id="error"></pre>
 <script type="module">
 // Plays one library piece on its own, looping.
@@ -17,6 +19,15 @@
 import {loadPiece} from './loader.js';
 const params = new URLSearchParams(location.search), id = params.get('piece'), el = document.getElementById('stage');
 try {
+  if (params.has('under')) {
+    const under = document.getElementById('under');
+    under.style.display = 'block';
+    under.src = '/api/arve/caption-still';
+    if (!under.complete) await new Promise((ok, bad) => {
+      under.addEventListener('load', ok, {once: true});
+      under.addEventListener('error', () => bad(Error('Could not load the sample picture.')), {once: true});
+    });
+  }
   const piece = await loadPiece(el, id, params.has('props') ? JSON.parse(params.get('props')) : undefined, params.get('theme') || undefined);
   if (params.has('clear')) document.documentElement.style.background = document.body.style.background = el.style.background = 'transparent';
   if (piece.background) el.style.background = piece.background;

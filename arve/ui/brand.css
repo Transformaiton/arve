@@ -9,7 +9,7 @@ a.brand .arve-word{grid-column:2;font:800 22px/1 "Dash Text",system-ui,sans-seri
 
 .arve-dock{position:fixed;top:10px;right:16px;z-index:40;display:flex;flex-direction:row;align-items:center;gap:8px}
 body.arve-has-bar{padding-top:58px}
-body.review.arve-has-bar{padding-top:0;height:calc(100vh - 68px)}
+body.review.arve-has-bar{padding-top:58px;height:calc(100vh - 114px)}
 .arve-ask{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;border:0;border-radius:999px;background:var(--accent,#3dffa8);color:var(--accent-ink,#0c0820);font:700 14px/1 "Dash Text",system-ui,sans-serif;box-shadow:0 8px 24px #0008}
 .arve-layer{position:fixed;inset:0;z-index:45;pointer-events:none}
 .arve-drawer{pointer-events:auto}
@@ -19,7 +19,7 @@ body.review.arve-has-bar{padding-top:0;height:calc(100vh - 68px)}
 body.arve-has-footer{padding-bottom:0;height:100vh;overflow:hidden}
 body.arve-has-footer main{height:calc(100vh - 114px);overflow:auto;box-sizing:border-box}
 body.video-shell.arve-has-footer main.video-page{height:calc(100vh - 114px);overflow:hidden}
-body.review.arve-has-footer{height:calc(100vh - 68px);padding-bottom:0}
+body.review.arve-has-footer{height:calc(100vh - 114px);padding-bottom:0}
 .arve-footer{position:fixed;left:0;right:0;bottom:0;z-index:42;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;padding:8px 18px;background:#f4f1ea;color:#1c1a17;border-top:1px solid #ddd6c8;font:600 13px/1.2 "Dash Text",system-ui,sans-serif}
 .arve-footer a{color:#1c1a17;text-decoration:none;display:flex;align-items:center;gap:8px}
 .arve-footer-brand img{width:28px;height:28px;border-radius:8px}
